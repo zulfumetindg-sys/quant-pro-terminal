@@ -169,7 +169,10 @@ test("live and historical indicator calculations agree on the same completed can
   const liveH4Trend = live.analyzeTrend(liveH4, 8, 20);
   const historicalH4Trend = backtest.trend(backtestH4, backtestH4.length - 1, 8, 20);
 
-  assert.equal(liveH1Trend.trend, historical.e20[last] > historical.e50[last] ? "BUY" : "SELL");
+  const expectedH1Trend =
+    historical.e20[last] > historical.e50[last] && data[last].close > historical.e20[last] && data[last].close > historical.e50[last] ? "BUY" :
+    historical.e20[last] < historical.e50[last] && data[last].close < historical.e20[last] && data[last].close < historical.e50[last] ? "SELL" : "WAIT";
+  assert.equal(liveH1Trend.trend, expectedH1Trend);
   assert.equal(liveH4Trend.trend, historicalH4Trend);
   assert.ok(Math.abs(live.calculateMACDHistogram(data) - historical.histogram[last]) < 1e-10);
   assert.ok(Math.abs(live.calculateATR(data) - historical.atr[last]) < 1e-10);
