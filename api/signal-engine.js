@@ -9,6 +9,39 @@ const TARGET_R = 2.0;
 const MAX_ENTRY_DISTANCE_PERCENT = 0.10;
 const CACHE_TTL_MS = 30000;
 const MAX_QUOTE_AGE_MS = 180000;
+const XM_GOLD_TIME_ZONE = "Europe/Nicosia";
+
+// XM GOLD CFD dealing hours in the broker's Cyprus server timezone.
+// Monday-Thursday: 01:05-23:55; Friday: 01:05-23:50.
+// The provider market-open flag is also required; this schedule is an additional fail-closed gate.
+function getXmGoldMarketSession(now = Date.now()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: XM_GOLD_TIME_ZONE,
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  }).formatToParts(new Date(now));
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  const weekday = values.weekday;
+  const minuteOfDay = Number(values.hour) * 60 + Number(values.minute);
+  const isWeekday = ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(weekday);
+  const closeMinute = weekday === "Fri" ? 23 * 60 + 50 : 23 * 60 + 55;
+  const isOpen = isWeekday && minuteOfDay >= 65 && minuteOfDay < closeMinute;
+  let reason = null;
+  if (!isWeekday) reason = "WEEKEND_CLOSED";
+  else if (minuteOfDay < 65) reason = "BEFORE_XM_GOLD_OPEN";
+  else if (minuteOfDay >= closeMinute) reason = "XM_GOLD_DAILY_CLOSE";
+  return {
+    isOpen,
+    status: isOpen ? "OPEN" : "CLOSED",
+    reason,
+    brokerTimeZone: XM_GOLD_TIME_ZONE,
+    brokerWeekday: weekday,
+    brokerTime: values.hour + ":" + values.minute,
+    schedule: "XM_GOLD_CFD_MON_THU_01:05-23:55_FRI_01:05-23:50"
+  };
+}
 let cachedPayload = null;
 let cachedAt = 0;
 
@@ -430,6 +463,12 @@ function createSignal(candles, h4Candles, currentPrice) {
 }
 
 async function getLatestQuote(key) {
+  const session = getXmGoldMarketSession();
+  if (!session.isOpen) {
+    const error = new Error("XM_MARKET_CLOSED");
+    error.code = "XM_MARKET_CLOSED";
+    throw error;
+  }
   const url = new URL("https://api.twelvedata.com/quote");
   url.searchParams.set("symbol", SYMBOL);
   url.searchParams.set("interval", "1min");
@@ -485,9 +524,10 @@ module.exports = async function handler(req, res) {
     });
   }
 
+  const marketSession = getXmGoldMarketSession();
   const key = process.env.TWELVE_DATA_API_KEY;
 
-  if (cachedPayload && Date.now() - cachedAt < CACHE_TTL_MS) {
+  if (marketSession.isOpen && cachedPayload?.marketSession?.isOpen === true && cachedPayload && Date.now() - cachedAt < CACHE_TTL_MS) {
     const quoteTime = Date.parse(cachedPayload.quote?.timestamp || "");
     const quoteAge = Date.now() - quoteTime;
     if (cachedPayload.quote?.status === "ok" &&
@@ -559,15 +599,26 @@ module.exports = async function handler(req, res) {
 
     let quote;
 
-    try {
-      quote = await getLatestQuote(key);
-    } catch (error) {
+    if (!marketSession.isOpen) {
       quote = {
         status: "error",
         price: null,
-        freshness: "UNVERIFIED",
-        message: error.message
+        freshness: "MARKET_CLOSED",
+        errorCode: "XM_MARKET_CLOSED",
+        message: "XM GOLD işlem saatleri dışında. AL/SAT sinyali engellendi."
       };
+    } else {
+      try {
+        quote = await getLatestQuote(key);
+      } catch (error) {
+        quote = {
+          status: "error",
+          price: null,
+          freshness: "UNVERIFIED",
+          errorCode: error.code || error.message,
+          message: error.message
+        };
+      }
     }
 
     const h1CandleFreshness = checkLatestCompletedH1Freshness(candles);
@@ -583,6 +634,10 @@ module.exports = async function handler(req, res) {
             ? null
             : Math.floor(h1CandleFreshness.ageMs / 1000)
         };
+
+    if (signal.status === "WAIT" && quote.errorCode) {
+      signal.reason = quote.errorCode;
+    }
 
     const payload = {
       ok: true,
@@ -608,6 +663,7 @@ module.exports = async function handler(req, res) {
         adxFilter: false
       },
       quote,
+      marketSession,
       marketDataContinuity,
       h1CandleFreshness: {
         ...h1CandleFreshness,
@@ -639,4 +695,4 @@ module.exports = async function handler(req, res) {
 
 
 // Export pure functions for deterministic automated tests. The default export remains the Vercel handler.
-module.exports.__test = { parseTime, normalizeCandles, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, createSignal, getLatestQuote };
+module.exports.__test = { parseTime, normalizeCandles, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, createSignal, getLatestQuote, getXmGoldMarketSession };
