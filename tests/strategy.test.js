@@ -1829,9 +1829,9 @@ test("published signal panel shows only H1/H4 as decision confirmations and labe
 test("HTML and service-worker asset versions are cache-busted together", () => {
   for (const file of ["index.html", "public/index.html"]) {
     const html = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
-    assert.match(html, /v=0\.8\.33/);
-    assert.match(html, /QUANT PRO · v0\.8\.33/);
-    assert.match(html, /app\.js\?v=0\.8\.33/);
+    assert.match(html, /v=0\.8\.34/);
+    assert.match(html, /QUANT PRO · v0\.8\.34/);
+    assert.match(html, /app\.js\?v=0\.8\.34/);
   }
   for (const file of ["sw.js", "public/sw.js"]) {
     const worker = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
