@@ -390,7 +390,7 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles) {
     h1Trend: h1.trend,
     h4Trend: h4.trend,
     trendDiagnostics: {
-      basis: "LAST_COMPLETED_CANDLE_EMA_FAST_SLOW",
+      basis: "EMA_FAST_SLOW_ORDER_AND_LAST_COMPLETED_CLOSE_BEYOND_BOTH",
       h1: { fastPeriod: 20, slowPeriod: 50, fast: h1.fast ?? null, slow: h1.slow ?? null, close: h1.price ?? null, emaTrend: h1.emaTrend || "UNAVAILABLE", confirmation: h1.confirmation || "WAIT", pricePosition: h1.pricePosition || "UNAVAILABLE", lastCompletedCandle: h1.lastCompletedCandle ?? null },
       h4: { fastPeriod: 8, slowPeriod: 20, fast: h4.fast ?? null, slow: h4.slow ?? null, close: h4.price ?? null, emaTrend: h4.emaTrend || "UNAVAILABLE", confirmation: h4.confirmation || "WAIT", pricePosition: h4.pricePosition || "UNAVAILABLE", lastCompletedCandle: h4.lastCompletedCandle ?? null },
       d1: d1 ? { fastPeriod: 20, slowPeriod: 50, fast: d1.fast ?? null, slow: d1.slow ?? null, close: d1.price ?? null, emaTrend: d1.emaTrend || "UNAVAILABLE", confirmation: d1.confirmation || "WAIT", pricePosition: d1.pricePosition || "UNAVAILABLE", lastCompletedCandle: d1.lastCompletedCandle ?? null } : null
