@@ -153,7 +153,32 @@ function checkLatestCompletedH1Freshness(candles, now = Date.now(), maxAgeMs = 3
   if (ageMs > maxAgeMs) {
     return { fresh: false, ageMs, reason: "H1_CANDLES_STALE" };
   }
-  return { fresh: true, ageMs, reason: null };
+  return {
+    fresh: true, ageMs, reason: null,
+    closedAt: new Date(closedAt).toISOString(),
+    ageSeconds: Math.floor(ageMs / 1000),
+    maxAgeSeconds: Math.floor(maxAgeMs / 1000)
+  };
+}
+
+function checkLatestCompletedH4Freshness(candles, now = Date.now(), maxAgeMs = 4 * 3600000) {
+  if (!Array.isArray(candles) || candles.length === 0) {
+    return { fresh: false, ageMs: null, ageSeconds: null, closedAt: null, reason: "H4_CANDLES_UNAVAILABLE", maxAgeSeconds: Math.floor(maxAgeMs / 1000) };
+  }
+  const last = candles[candles.length - 1];
+  const closedAtMs = Number(last.time) + 4 * 3600000;
+  const ageMs = now - closedAtMs;
+  if (!Number.isFinite(closedAtMs) || !Number.isFinite(ageMs) || ageMs < 0) {
+    return { fresh: false, ageMs: null, ageSeconds: null, closedAt: null, reason: "H4_CANDLE_CLOSE_TIME_INVALID", maxAgeSeconds: Math.floor(maxAgeMs / 1000) };
+  }
+  return {
+    fresh: ageMs <= maxAgeMs,
+    ageMs,
+    ageSeconds: Math.floor(ageMs / 1000),
+    closedAt: new Date(closedAtMs).toISOString(),
+    reason: ageMs > maxAgeMs ? "H4_CANDLES_STALE" : null,
+    maxAgeSeconds: Math.floor(maxAgeMs / 1000)
+  };
 }
 
 function checkRecentMarketDataContinuity(candles, h4Candles) {
@@ -722,17 +747,19 @@ module.exports = async function handler(req, res) {
     }
 
     const h1CandleFreshness = checkLatestCompletedH1Freshness(candles);
-    const signal = marketDataContinuity.continuous && h1CandleFreshness.fresh
+    const h4CandleFreshness = checkLatestCompletedH4Freshness(h4Candles);
+    const signal = marketDataContinuity.continuous && h1CandleFreshness.fresh && h4CandleFreshness.fresh
       ? createSignal(candles, h4Candles, quote.status === "ok" ? quote.price : null, dailyCandles)
       : {
           ...createSignal(candles, h4Candles, null, dailyCandles),
           reason: !marketDataContinuity.continuous
             ? marketDataContinuity.reason
-            : h1CandleFreshness.reason,
+            : !h1CandleFreshness.fresh
+              ? h1CandleFreshness.reason
+              : h4CandleFreshness.reason,
           marketDataContinuity,
-          h1CandleAgeSeconds: h1CandleFreshness.ageMs === null
-            ? null
-            : Math.floor(h1CandleFreshness.ageMs / 1000)
+          h1CandleAgeSeconds: h1CandleFreshness.ageSeconds,
+          h4CandleAgeSeconds: h4CandleFreshness.ageSeconds
         };
 
     if (signal.status === "WAIT" && quote.errorCode) {
@@ -772,13 +799,8 @@ module.exports = async function handler(req, res) {
       quote,
       marketSession,
       marketDataContinuity,
-      h1CandleFreshness: {
-        ...h1CandleFreshness,
-        ageSeconds: h1CandleFreshness.ageMs === null
-          ? null
-          : Math.floor(h1CandleFreshness.ageMs / 1000),
-        maxAgeSeconds: 3600
-      },
+      h1CandleFreshness,
+      h4CandleFreshness,
       h1: analyzeTrend(candles, 20, 50),
       h4: analyzeTrend(h4Candles, 8, 20),
       d1: analyzeDailyTrend(dailyCandles),
@@ -804,4 +826,4 @@ module.exports = async function handler(req, res) {
 
 
 // Export pure functions for deterministic automated tests. The default export remains the Vercel handler.
-module.exports.__test = { parseTime, normalizeCandles, normalizeDailyCandles, aggregateDailyCandlesFromH1, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, analyzeDailyTrend, createSignal, getLatestQuote, getXmGoldMarketSession };
+module.exports.__test = { parseTime, normalizeCandles, normalizeDailyCandles, aggregateDailyCandlesFromH1, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, analyzeDailyTrend, createSignal, getLatestQuote, getXmGoldMarketSession, checkLatestCompletedH4Freshness };
