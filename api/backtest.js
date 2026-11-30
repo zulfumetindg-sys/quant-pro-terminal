@@ -87,8 +87,9 @@ function trend(candles, index, fastPeriod, slowPeriod) {
   const slow = ema(close, slowPeriod);
 
   if (fast === null || slow === null) return null;
-  if (fast > slow) return "BUY";
-  if (fast < slow) return "SELL";
+  const lastClose = close[close.length - 1];
+  if (fast > slow && lastClose > fast && lastClose > slow) return "BUY";
+  if (fast < slow && lastClose < fast && lastClose < slow) return "SELL";
   return "WAIT";
 }
 
@@ -197,9 +198,10 @@ function getMetrics(trades) {
 function getSignal(candles, h4, indicators, i, h4Index, options = {}) {
   if (h4Index < 20) return null;
 
+  const h1Close = candles[i].close;
   const h1Trend =
-    indicators.e20[i] > indicators.e50[i] ? "BUY" :
-    indicators.e20[i] < indicators.e50[i] ? "SELL" : "WAIT";
+    indicators.e20[i] > indicators.e50[i] && h1Close > indicators.e20[i] && h1Close > indicators.e50[i] ? "BUY" :
+    indicators.e20[i] < indicators.e50[i] && h1Close < indicators.e20[i] && h1Close < indicators.e50[i] ? "SELL" : "WAIT";
 
   const h4Trend = trend(h4, h4Index, 8, 20);
 
