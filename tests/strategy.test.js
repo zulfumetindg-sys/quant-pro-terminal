@@ -1727,7 +1727,7 @@ test("H1 and H4 direction require EMA ordering and completed candle close beyond
   assert.equal(bullishH1.pricePosition, "ABOVE_BOTH_EMAS");
 
   const bearish = rising.map((item, i) => i === rising.length - 1
-    ? { ...item, close: item.close - 500, high: item.high }
+    ? { ...item, close: item.close - 10, low: item.close - 10.5 }
     : item
   );
   const mixedH1 = live.analyzeTrend(bearish, 20, 50);
