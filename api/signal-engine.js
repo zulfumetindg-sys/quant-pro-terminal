@@ -247,18 +247,9 @@ function aggregateH4(candles) {
 
 function analyzeDailyTrend(candles) {
   const base = analyzeTrend(candles || [], 20, 50);
-  if (!base.valid) {
-    return { ...base, confirmation: "WAIT", reason: base.reason || "D1_HISTORY_INSUFFICIENT" };
-  }
-  const aboveBoth = base.price > base.fast && base.price > base.slow;
-  const belowBoth = base.price < base.fast && base.price < base.slow;
-  const confirmation = base.trend === "BUY" && aboveBoth ? "BUY"
-    : base.trend === "SELL" && belowBoth ? "SELL" : "WAIT";
   return {
     ...base,
-    confirmation,
-    pricePosition: aboveBoth ? "ABOVE_BOTH_EMAS" : belowBoth ? "BELOW_BOTH_EMAS" : "BETWEEN_OR_TOUCHING_EMAS",
-    emaTrend: base.trend,
+    confirmation: base.confirmation || "WAIT",
     fastPeriod: 20,
     slowPeriod: 50
   };
@@ -346,12 +337,25 @@ function analyzeTrend(candles, fastPeriod, slowPeriod) {
     };
   }
 
+  const price = close[close.length - 1];
+  const emaTrend = fast > slow ? "BUY" : fast < slow ? "SELL" : "WAIT";
+  const aboveBoth = price > fast && price > slow;
+  const belowBoth = price < fast && price < slow;
+  const confirmation = emaTrend === "BUY" && aboveBoth ? "BUY"
+    : emaTrend === "SELL" && belowBoth ? "SELL" : "WAIT";
+  const pricePosition = aboveBoth ? "ABOVE_BOTH_EMAS"
+    : belowBoth ? "BELOW_BOTH_EMAS"
+    : "BETWEEN_OR_TOUCHING_EMAS";
+
   return {
     valid: true,
-    trend: fast > slow ? "BUY" : fast < slow ? "SELL" : "WAIT",
+    trend: confirmation,
+    emaTrend,
+    confirmation,
+    pricePosition,
     fast,
     slow,
-    price: close[close.length - 1],
+    price,
     candleCount: candles.length,
     lastCompletedCandle: candles[candles.length - 1].datetime
   };
@@ -387,9 +391,9 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles) {
     h4Trend: h4.trend,
     trendDiagnostics: {
       basis: "LAST_COMPLETED_CANDLE_EMA_FAST_SLOW",
-      h1: { fastPeriod: 20, slowPeriod: 50, fast: h1.fast ?? null, slow: h1.slow ?? null, close: h1.price ?? null, lastCompletedCandle: h1.lastCompletedCandle ?? null },
-      h4: { fastPeriod: 8, slowPeriod: 20, fast: h4.fast ?? null, slow: h4.slow ?? null, close: h4.price ?? null, lastCompletedCandle: h4.lastCompletedCandle ?? null },
-      d1: d1 ? { fastPeriod: 20, slowPeriod: 50, fast: d1.fast ?? null, slow: d1.slow ?? null, close: d1.price ?? null, emaTrend: d1.emaTrend || d1.trend, confirmation: d1.confirmation, pricePosition: d1.pricePosition || "UNAVAILABLE", lastCompletedCandle: d1.lastCompletedCandle ?? null } : null
+      h1: { fastPeriod: 20, slowPeriod: 50, fast: h1.fast ?? null, slow: h1.slow ?? null, close: h1.price ?? null, emaTrend: h1.emaTrend || "UNAVAILABLE", confirmation: h1.confirmation || "WAIT", pricePosition: h1.pricePosition || "UNAVAILABLE", lastCompletedCandle: h1.lastCompletedCandle ?? null },
+      h4: { fastPeriod: 8, slowPeriod: 20, fast: h4.fast ?? null, slow: h4.slow ?? null, close: h4.price ?? null, emaTrend: h4.emaTrend || "UNAVAILABLE", confirmation: h4.confirmation || "WAIT", pricePosition: h4.pricePosition || "UNAVAILABLE", lastCompletedCandle: h4.lastCompletedCandle ?? null },
+      d1: d1 ? { fastPeriod: 20, slowPeriod: 50, fast: d1.fast ?? null, slow: d1.slow ?? null, close: d1.price ?? null, emaTrend: d1.emaTrend || "UNAVAILABLE", confirmation: d1.confirmation || "WAIT", pricePosition: d1.pricePosition || "UNAVAILABLE", lastCompletedCandle: d1.lastCompletedCandle ?? null } : null
     }
   };
 
@@ -739,7 +743,7 @@ module.exports = async function handler(req, res) {
 
     const payload = {
       ok: true,
-      engine: "QUANT PRO XAUUSD SIGNAL ENGINE V10",
+      engine: "QUANT PRO XAUUSD SIGNAL ENGINE V11",
       mode: "SIGNALS_ONLY",
       market: MARKET,
       symbol: SYMBOL,
@@ -755,7 +759,9 @@ module.exports = async function handler(req, res) {
         d1EMA: "20/50",
         d1Confirmation: "EMA20/50_DIRECTION_AND_COMPLETED_CLOSE_BEYOND_BOTH",
         h1EMA: "20/50",
+        h1Confirmation: "EMA20/50_DIRECTION_AND_COMPLETED_CLOSE_BEYOND_BOTH",
         h4EMA: "8/20",
+        h4Confirmation: "EMA8/20_DIRECTION_AND_COMPLETED_CLOSE_BEYOND_BOTH",
         macd: "12/26/9",
         macdFilter: "HISTOGRAM DIRECTION",
         atr: 14,
