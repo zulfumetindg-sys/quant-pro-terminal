@@ -1835,9 +1835,9 @@ test("HTML and service-worker asset versions are cache-busted together", () => {
   }
   for (const file of ["sw.js", "public/sw.js"]) {
     const worker = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
-    assert.match(worker, /quant-pro-v0-8-33/);
-    assert.match(worker, /app\.js\?v=0\.8\.33/);
-    assert.match(worker, /styles\.css\?v=0\.8\.33/);
+    assert.match(worker, /quant-pro-v0-8-34/);
+    assert.match(worker, /app\.js\?v=0\.8\.34/);
+    assert.match(worker, /styles\.css\?v=0\.8\.34/);
     assert.match(worker, /startsWith\("quant-pro-"\)/);
   }
 });
@@ -1918,5 +1918,6 @@ test("root and published entry points and service workers remain synchronized", 
   assert.equal(rootSw, publicSw);
   assert.match(publicHtml, /v0\.8\.34/);
   assert.match(publicHtml, /MOBILE ALERTS/);
+  assert.match(publicHtml, /Tekrarlı veri isteklerini sınırlamak için bu cihazda yenilemeler/);
   assert.match(publicSw, /quant-pro-v0-8-34/);
 });
