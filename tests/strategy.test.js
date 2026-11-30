@@ -1713,3 +1713,39 @@ test("live signal exposes completed-candle EMA diagnostics and no account sizing
   assert.equal(signal.riskBudgetScenariosEUR, undefined);
   assert.equal(signal.maxRiskPercent, undefined);
 });
+
+
+test("daily candle normalization excludes the forming day and validates OHLC", () => {
+  const now = Date.parse("2026-11-30T12:00:00Z");
+  const values = [
+    { datetime: "2026-11-27 00:00:00", open: "100", high: "105", low: "99", close: "104" },
+    { datetime: "2026-11-28 00:00:00", open: "104", high: "106", low: "103", close: "105" },
+    { datetime: "2026-11-30 00:00:00", open: "105", high: "108", low: "104", close: "107" },
+    { datetime: "2026-11-26 00:00:00", open: "100", high: "90", low: "99", close: "101" }
+  ];
+  const result = live.normalizeDailyCandles(values, now);
+  assert.deepEqual(result.map(x => x.datetime), ["2026-11-27T00:00:00.000Z", "2026-11-28T00:00:00.000Z"]);
+});
+
+test("daily direction requires EMA20/50 crossover and completed close beyond both averages", () => {
+  const base = Date.UTC(2026, 0, 1);
+  const rising = Array.from({ length: 120 }, (_, i) => candle(base + i * 86400000, 2000 + i * 2, 1));
+  const bullish = live.analyzeDailyTrend(rising);
+  assert.equal(bullish.trend, "BUY");
+  assert.equal(bullish.confirmation, "BUY");
+  assert.equal(bullish.pricePosition, "ABOVE_BOTH_EMAS");
+
+  const mixed = rising.map((item, i) => i === rising.length - 1 ? { ...item, close: item.close - 500, high: item.high } : item);
+  assert.equal(live.analyzeDailyTrend(mixed).confirmation, "WAIT");
+});
+
+test("live signal blocks H1/H4 setup when daily direction is not confirmed", () => {
+  const base = Date.UTC(2026, 0, 5);
+  const h1 = Array.from({ length: 500 }, (_, i) => candle(base + i * 3600000, 2000 + i * 0.25, 0.8));
+  const d1Base = Date.UTC(2025, 0, 1);
+  const d1 = Array.from({ length: 120 }, (_, i) => candle(d1Base + i * 86400000, 5000 - i * 5, 2));
+  const signal = live.createSignal(h1, live.aggregateH4(h1), h1[h1.length - 1].close, d1);
+  assert.equal(signal.status, "WAIT");
+  assert.equal(signal.reason, "D1_DIRECTION_NOT_CONFIRMED");
+  assert.equal(signal.dailyConfirmation, "SELL");
+});
