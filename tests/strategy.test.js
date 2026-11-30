@@ -1871,3 +1871,52 @@ test("live H1/H4 signal direction matches historical engine on the same complete
   assert.equal(liveSignal.status, historical.side);
   assert.equal(liveSignal.entryDistancePercent, Number(historical.entryDistancePercent.toFixed(4)));
 });
+
+
+test("D1 diagnostics are derived from complete UTC H1 days and tolerate the normal daily maintenance gap", () => {
+  const base = Date.UTC(2026, 10, 24, 0, 0, 0);
+  const h1 = [];
+  for (let day = 0; day < 3; day++) {
+    for (let hour = 0; hour < (day === 2 ? 10 : 24); hour++) {
+      if (day < 2 && hour === 3) continue;
+      const time = base + day * 86400000 + hour * 3600000;
+      const price = 2600 + day * 10 + hour * 0.1;
+      h1.push({ time, datetime: new Date(time).toISOString(), open: price, high: price + 1, low: price - 1, close: price + 0.2 });
+    }
+  }
+  const daily = live.aggregateDailyCandlesFromH1(h1, base + 3 * 86400000);
+  assert.equal(daily.length, 2);
+  assert.equal(daily[0].time, base);
+  assert.equal(daily[0].open, h1[0].open);
+  assert.equal(daily[0].close, h1.filter(x => x.time < base + 86400000).at(-1).close);
+  assert.equal(daily[0].source, "COMPLETED_H1_UTC_DAY_AGGREGATION");
+});
+
+test("backtest metadata no longer falsely describes D1 as a live signal filter", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "api", "backtest.js"), "utf8");
+  assert.match(source, /H1_H4_SIGNAL_FILTERS_MATCH_LIVE/);
+  assert.match(source, /D1 canlı ve tarihsel kararda filtre değildir/);
+  assert.doesNotMatch(source, /NOT_EQUIVALENT_TO_LIVE_D1_H1_H4|canlı sistemde zorunlu olan D1 yön filtresi/);
+});
+
+test("refresh guard is described as local protection and old signals expire when quote data ages past 180 seconds", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+  assert.match(app, /quantProLastSignalRequestAtV1/);
+  assert.match(app, /Yenileme koruması/);
+  assert.match(app, /Bu, Twelve Data hata mesajı değil/);
+  assert.match(app, /Fiyat güncelliği süresi doldu/);
+  assert.match(app, /MAX_VISIBLE_QUOTE_AGE_MS = 180000/);
+  assert.match(app, /setInterval\(refreshVisibleSignalFreshness, 15000\)/);
+});
+
+test("root and published entry points and service workers remain synchronized", () => {
+  const rootHtml = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
+  const publicHtml = fs.readFileSync(path.join(__dirname, "..", "public", "index.html"), "utf8");
+  const rootSw = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
+  const publicSw = fs.readFileSync(path.join(__dirname, "..", "public", "sw.js"), "utf8");
+  assert.equal(rootHtml, publicHtml);
+  assert.equal(rootSw, publicSw);
+  assert.match(publicHtml, /v0\.8\.34/);
+  assert.match(publicHtml, /MOBILE ALERTS/);
+  assert.match(publicSw, /quant-pro-v0-8-34/);
+});

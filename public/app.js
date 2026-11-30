@@ -1,6 +1,14 @@
 let latestSignal = null;
+const SIGNAL_REFRESH_GUARD_KEY = "quantProLastSignalRequestAtV1";
 let lastSignalRequestAt = 0;
+try {
+  const savedRequestAt = Number(localStorage.getItem(SIGNAL_REFRESH_GUARD_KEY) || 0);
+  if (Number.isFinite(savedRequestAt) && savedRequestAt > 0) lastSignalRequestAt = savedRequestAt;
+} catch (_) {}
+let latestQuoteTimestamp = null;
+let refreshTimer = null;
 const MIN_REFRESH_MS = 60000;
+const MAX_VISIBLE_QUOTE_AGE_MS = 180000;
 
 const $ = id => document.getElementById(id);
 const esc = value => String(value == null ? "" : value).replace(/[&<>"']/g, ch => ({
@@ -22,6 +30,36 @@ function updateStats(signal, dataOnline) {
   $("activeDetail").textContent = active ? "Altın için sinyal var" : "Şu an AL / SAT sinyali yok";
   $("dataStatus").textContent = dataOnline ? "ZAMAN DAMGASI KONTROL EDİLDİ" : "GÜNCELLİK DOĞRULANAMADI";
   $("dataDetail").textContent = dataOnline ? "Bu kontrol yalnızca mum zaman damgasının yaşını doğrular; bid/ask ve işlem fiyatını doğrulamaz." : "Fiyat verisinin güncelliği doğrulanamadı";
+}
+
+function refreshVisibleSignalFreshness() {
+  if (!latestSignal || !latestQuoteTimestamp) return true;
+  const quoteTime = Date.parse(latestQuoteTimestamp);
+  const ageMs = Date.now() - quoteTime;
+  if (!Number.isFinite(quoteTime) || ageMs < 0 || ageMs <= MAX_VISIBLE_QUOTE_AGE_MS) return true;
+
+  const ageSeconds = Math.floor(ageMs / 1000);
+  latestSignal = {
+    ...latestSignal,
+    status: "WAIT",
+    reason: "LIVE_QUOTE_UNAVAILABLE",
+    currentPrice: null,
+    entry: null,
+    sl: null,
+    tp: null,
+    entryDistancePercent: null,
+    signalId: null,
+    signalValidUntil: null
+  };
+  latestQuoteTimestamp = null;
+  renderSignal(latestSignal);
+  updateStats(latestSignal, false);
+  setNotice(
+    "Fiyat güncelliği süresi doldu",
+    "Son doğrulanmış 1 dakikalık mum " + ageSeconds + " saniye önceydi. 180 saniyelik güvenlik sınırı aşıldı; eski AL/SAT sinyali geçersiz sayıldı. Yeni veri gelene kadar işlem yok.",
+    "bad"
+  );
+  return false;
 }
 
 function renderSignal(signal) {
@@ -236,7 +274,13 @@ async function loadSignal(force = false) {
   const remaining = MIN_REFRESH_MS - (now - lastSignalRequestAt);
   if (!force && lastSignalRequestAt && remaining > 0) {
     const seconds = Math.ceil(remaining / 1000);
-    setNotice("API kotası koruma modu", "Yeni veri isteği için " + seconds + " saniye bekle. Aynı dakika içinde tekrarlanan API çağrıları engelleniyor.", "ok");
+    setNotice("Yenileme koruması", "Bu cihazdaki son veri isteğinden sonra 60 saniyelik bekleme sürüyor (" + seconds + " sn). Bu, Twelve Data hata mesajı değil; tekrarlı API isteklerini sınırlayan yerel korumadır. Süre dolunca veri otomatik yenilenecek.", "ok");
+    refreshVisibleSignalFreshness();
+    if (refreshTimer) clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(() => {
+      refreshTimer = null;
+      loadSignal(true);
+    }, remaining + 100);
     return;
   }
 
@@ -244,6 +288,7 @@ async function loadSignal(force = false) {
   button.disabled = true;
   button.textContent = "Altın verisi alınıyor…";
   lastSignalRequestAt = now;
+  try { localStorage.setItem(SIGNAL_REFRESH_GUARD_KEY, String(now)); } catch (_) {}
 
   try {
     const response = await fetchWithTimeout("/api/signal-engine", { cache: "no-store" }, 30000);
@@ -253,6 +298,7 @@ async function loadSignal(force = false) {
     }
 
     latestSignal = payload.signal || null;
+    latestQuoteTimestamp = payload.quote && payload.quote.status === "ok" ? payload.quote.timestamp : null;
     notifyNewSignal(latestSignal);
     renderSignal(latestSignal);
     renderManualJournal();
@@ -273,11 +319,12 @@ async function loadSignal(force = false) {
     } else {
       setNotice("Fiyat güncelliği doğrulanamadı", "Zaman damgası eksik veya 180 saniyeden eski. Güvenlik gereği AL/SAT sinyali üretilmedi.", "bad");
     }
+    refreshVisibleSignalFreshness();
   } catch (error) {
     updateStats(null, false);
     $("goldSignal").innerHTML = '<p class="signal-error">' + esc(error.message) + '</p>';
     $("signalMeta").textContent = "Veri alınamadı";
-    setNotice("Veri sağlayıcı yanıt vermedi", error.message + " API kotası açılana kadar tekrar tekrar yenileme yapma.", "bad");
+    setNotice("Veri sağlayıcı yanıt vermedi", error.message + " Sağlayıcı hatası durumunda art arda yenileme yapma; 60 saniyelik yerel koruma tekrar isteği sınırlar.", "bad");
   } finally {
     button.disabled = false;
     button.textContent = "Altın verisini yenile";
@@ -634,4 +681,9 @@ $("installBtn").addEventListener("click", async () => {
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 }
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) refreshVisibleSignalFreshness();
+});
+window.addEventListener("focus", refreshVisibleSignalFreshness);
+setInterval(refreshVisibleSignalFreshness, 15000);
 loadSignal();

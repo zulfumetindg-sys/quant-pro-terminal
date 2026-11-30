@@ -7,7 +7,7 @@
   <meta name="description" content="QUANT PRO yalnızca XAUUSD altın analiz ve sinyal terminali">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=0.8.33">
+  <link rel="stylesheet" href="styles.css?v=0.8.34">
   <title>QUANT PRO · XAUUSD</title>
 </head>
 <body>
@@ -37,6 +37,19 @@
     <section class="notice" id="connectionNotice">
       <div class="notice-icon">i</div>
       <div><strong id="connectionTitle">Altın verisi bekleniyor</strong><p id="connectionText">Yalnızca XAUUSD sorgulanır. API kotasını korumak için yenileme istekleri arasında en az 60 saniye bulunur.</p></div>
+    </section>
+
+
+    <section class="signal-panel" id="notification-panel">
+      <div class="section-head compact">
+        <div><div class="eyebrow">MOBILE ALERTS</div><h2>Yeni sinyal bildirimleri</h2></div>
+        <span class="pill blue">İSTEĞE BAĞLI</span>
+      </div>
+      <p class="signal-muted">Bildirim iznini yalnızca düğmeye bastığında ister. Yalnızca tüm filtreleri geçen nihai AL/SAT sinyali bildirilir. Arka plan bildirimi için cihazda izin ve push aboneliği gerekir. Piyasa kapalıyken veya eski sinyal için bildirim gönderilmez.</p>
+      <div class="backtest-tools">
+        <button class="connect-btn" id="signalNotificationBtn">Sinyal bildirimlerini etkinleştir</button>
+        <div id="signalNotificationStatus" class="journal-status">Bildirimler kapalı. Bu özellik emir göndermez ve XM hesabına bağlanmaz.</div>
+      </div>
     </section>
 
     <section class="stats-grid">
@@ -72,23 +85,6 @@
       </div>
     </section>
 
-    <section class="risk-panel" id="risk-panel">
-      <div class="section-head compact">
-        <div><div class="eyebrow">RISK MANAGEMENT</div><h2>Altın risk ayarları</h2></div>
-        <span class="pill blue">ARAŞTIRMA</span>
-      </div>
-      <div class="risk-grid">
-        <div><span>Hesap para birimi</span><strong>EUR</strong></div>
-        <div><span>Planlanan bakiye aralığı</span><strong>160–500 €</strong></div>
-        <div><span>İşlem başı azami risk</span><strong>%2,0</strong></div>
-        <div><span>160 € hesapta risk tavanı</span><strong>3,20 €</strong></div>
-        <div><span>300 € hesapta risk tavanı</span><strong>6,00 €</strong></div>
-        <div><span>500 € hesapta risk tavanı</span><strong>10,00 €</strong></div>
-        <div><span>Minimum R:R</span><strong>1 : 1,8</strong></div>
-        <div><span>Zaman dilimi</span><strong>H1 + H4</strong></div>
-      </div>
-      <p class="risk-note">Risk tutarları planlama tavanıdır, işlem hedefi değildir. GOLDm# sözleşme/tick verisi, EUR dönüşümü ve anlık gidiş-dönüş maliyeti doğrulanmadan lot önerilmez. Minimum hacim risk tavanını aşıyorsa işlem engellenir. Bu panel emir göndermez; sistem RESEARCH_ONLY_NOT_TRADE_READY durumundadır.</p>
-    </section>
 
     <section class="journal-panel" id="manual-journal">
       <div class="section-head compact">
@@ -128,10 +124,11 @@
       <div id="journalHistory" class="journal-records"></div>
     </section>
 
-    <footer><span>QUANT PRO · v0.8.33 · XAUUSD ONLY</span><span>Yalnızca analiz · Otomatik emir yok · Trade-ready değil</span></footer>
+    <footer><span>QUANT PRO · v0.8.34 · XAUUSD ONLY</span><span>Yalnızca analiz · Otomatik emir yok · Trade-ready değil</span></footer>
   </main>
 
-  <script src="forward-archive.js?v=0.8.33"></script>
-  <script src="app.js?v=0.8.33"></script>
+  <script src="forward-archive.js?v=0.8.34"></script>
+  <script src="signal-notification-policy.js?v=0.8.34"></script>
+  <script src="app.js?v=0.8.34"></script>
 </body>
 </html>

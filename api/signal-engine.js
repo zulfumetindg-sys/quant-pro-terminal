@@ -109,6 +109,37 @@ function normalizeDailyCandles(values, now = Date.now()) {
   return [...byTime.values()].sort((a, b) => a.time - b.time);
 }
 
+function aggregateDailyCandlesFromH1(candles, now = Date.now()) {
+  const groups = new Map();
+  for (const candle of candles || []) {
+    const day = Math.floor(candle.time / 86400000) * 86400000;
+    if (!groups.has(day)) groups.set(day, []);
+    groups.get(day).push(candle);
+  }
+
+  return [...groups.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .filter(([day, group]) => {
+      if (day + 86400000 > now || group.length < 20) return false;
+      group.sort((a, b) => a.time - b.time);
+      if (group[0].time > day + 3600000 ||
+          group[group.length - 1].time < day + 22 * 3600000) return false;
+      for (let i = 1; i < group.length; i++) {
+        if (group[i].time - group[i - 1].time > 2 * 3600000) return false;
+      }
+      return true;
+    })
+    .map(([day, group]) => ({
+      time: day,
+      datetime: new Date(day).toISOString(),
+      open: group[0].open,
+      high: Math.max(...group.map(x => x.high)),
+      low: Math.min(...group.map(x => x.low)),
+      close: group[group.length - 1].close,
+      source: "COMPLETED_H1_UTC_DAY_AGGREGATION"
+    }));
+}
+
 function checkLatestCompletedH1Freshness(candles, now = Date.now(), maxAgeMs = 3600000) {
   if (!Array.isArray(candles) || candles.length === 0) {
     return { fresh: false, ageMs: null, reason: "H1_CANDLES_UNAVAILABLE" };
@@ -650,17 +681,9 @@ module.exports = async function handler(req, res) {
     const candles = normalizeCandles(values);
     const h4Candles = aggregateH4(candles);
 
-    const dailyUrl = new URL("https://api.twelvedata.com/time_series");
-    dailyUrl.searchParams.set("symbol", SYMBOL);
-    dailyUrl.searchParams.set("interval", "1day");
-    dailyUrl.searchParams.set("outputsize", "300");
-    dailyUrl.searchParams.set("timezone", "UTC");
-    const dailyResponse = await fetch(dailyUrl, { headers: { Authorization: `apikey ${key}` } });
-    const dailyBody = await dailyResponse.json();
-    const dailyValues = Array.isArray(dailyBody.values) ? dailyBody.values : dailyBody[SYMBOL]?.values;
-    const dailyCandles = dailyResponse.ok && dailyBody.status !== "error" && Array.isArray(dailyValues)
-      ? normalizeDailyCandles(dailyValues)
-      : [];
+    // D1 is diagnostic only: derive completed UTC daily bars from the already fetched H1 data.
+    // This saves one Twelve Data request per refresh and cannot alter the H1/H4 signal decision.
+    const dailyCandles = aggregateDailyCandlesFromH1(candles);
 
     if (candles.length < 400 || h4Candles.length < 100) {
       return res.status(422).json({
@@ -761,9 +784,9 @@ module.exports = async function handler(req, res) {
       d1: analyzeDailyTrend(dailyCandles),
       signal,
       executionStatus: "RESEARCH_ONLY_NOT_TRADE_READY",
-      dailyCandleAlignment: "TWELVE_DATA_UTC_D1; DIAGNOSTIC_ONLY; XM_MT5_SERVER_DAY_ALIGNMENT_NOT_VERIFIED",
+      dailyCandleAlignment: "AGGREGATED_FROM_COMPLETED_H1_UTC_DAYS; DIAGNOSTIC_ONLY; XM_MT5_SERVER_DAY_ALIGNMENT_NOT_VERIFIED",
       warning:
-        "Ana sinyal H1 + tamamlanmış H4 ile üretilir; D1 yalnızca yardımcı bağlamdır ve sinyali engellemez. D1 mumları UTC gününe göredir; XM MT5 D1 sunucu günü hizalaması doğrulanmamıştır. Fiyat zaman damgası en fazla 180 saniye eski olmalıdır. Bid/ask, gerçek spread, kayma, komisyon ve bağımsız ileri test doğrulanmamıştır.",
+        "Ana sinyal yalnızca H1 + tamamlanmış H4 ile üretilir; D1, tamamlanmış H1 mumlarından UTC gününe göre türetilen yardımcı tanılamadır ve sinyali engellemez. XM MT5 H4/D1 mum hizalaması doğrulanmamıştır. Fiyat zaman damgası en fazla 180 saniye eski olmalıdır. Bid/ask, gerçek spread, kayma, komisyon ve bağımsız ileri test doğrulanmamıştır.",
       generatedAt: new Date().toISOString()
     };
     cachedPayload = payload;
@@ -781,4 +804,4 @@ module.exports = async function handler(req, res) {
 
 
 // Export pure functions for deterministic automated tests. The default export remains the Vercel handler.
-module.exports.__test = { parseTime, normalizeCandles, normalizeDailyCandles, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, analyzeDailyTrend, createSignal, getLatestQuote, getXmGoldMarketSession };
+module.exports.__test = { parseTime, normalizeCandles, normalizeDailyCandles, aggregateDailyCandlesFromH1, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, analyzeDailyTrend, createSignal, getLatestQuote, getXmGoldMarketSession };
