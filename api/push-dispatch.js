@@ -60,6 +60,10 @@ module.exports = async function handler(req, res) {
     // Invoke the signal engine in-process. Fetching our own protected Preview URL
     // would hit Vercel Deployment Protection again and return an SSO redirect.
     const payload = await readSignalEnginePayload();
+    // Defense in depth: never dispatch a notification unless the broker session is explicitly open.
+    if (!payload.marketSession || payload.marketSession.isOpen !== true) {
+      return res.status(200).json({ ok: true, status: "MARKET_CLOSED_NO_PUSH", reason: payload.marketSession?.reason || "MARKET_STATUS_UNVERIFIED" });
+    }
     const signal = payload.signal;
     const identity = validateSignalIdentity(signal, Date.now());
     if (!identity.valid) {
