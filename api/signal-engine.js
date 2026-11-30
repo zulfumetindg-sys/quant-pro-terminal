@@ -88,6 +88,27 @@ function normalizeCandles(values) {
   return [...byTime.values()].sort((a, b) => a.time - b.time);
 }
 
+function normalizeDailyCandles(values, now = Date.now()) {
+  const byTime = new Map();
+  for (const raw of values || []) {
+    const time = parseTime(raw.datetime);
+    const candle = {
+      time,
+      datetime: Number.isFinite(time) ? new Date(time).toISOString() : null,
+      open: Number(raw.open), high: Number(raw.high),
+      low: Number(raw.low), close: Number(raw.close)
+    };
+    const validPrices = [candle.open, candle.high, candle.low, candle.close].every(Number.isFinite);
+    const validOHLC = validPrices &&
+      candle.high >= Math.max(candle.open, candle.close, candle.low) &&
+      candle.low <= Math.min(candle.open, candle.close, candle.high);
+    if (!Number.isFinite(time) || time % 86400000 !== 0 ||
+        time + 86400000 > now || !validOHLC) continue;
+    byTime.set(time, candle);
+  }
+  return [...byTime.values()].sort((a, b) => a.time - b.time);
+}
+
 function checkLatestCompletedH1Freshness(candles, now = Date.now(), maxAgeMs = 3600000) {
   if (!Array.isArray(candles) || candles.length === 0) {
     return { fresh: false, ageMs: null, reason: "H1_CANDLES_UNAVAILABLE" };
@@ -224,6 +245,25 @@ function aggregateH4(candles) {
     }));
 }
 
+function analyzeDailyTrend(candles) {
+  const base = analyzeTrend(candles || [], 20, 50);
+  if (!base.valid) {
+    return { ...base, confirmation: "WAIT", reason: base.reason || "D1_HISTORY_INSUFFICIENT" };
+  }
+  const aboveBoth = base.price > base.fast && base.price > base.slow;
+  const belowBoth = base.price < base.fast && base.price < base.slow;
+  const confirmation = base.trend === "BUY" && aboveBoth ? "BUY"
+    : base.trend === "SELL" && belowBoth ? "SELL" : "WAIT";
+  return {
+    ...base,
+    confirmation,
+    pricePosition: aboveBoth ? "ABOVE_BOTH_EMAS" : belowBoth ? "BELOW_BOTH_EMAS" : "BETWEEN_OR_TOUCHING_EMAS",
+    emaTrend: base.trend,
+    fastPeriod: 20,
+    slowPeriod: 50
+  };
+}
+
 function calculateMACDHistogram(candles) {
   const close = candles.map(c => c.close);
   const e12 = emaSeries(close, 12);
@@ -317,9 +357,11 @@ function analyzeTrend(candles, fastPeriod, slowPeriod) {
   };
 }
 
-function createSignal(candles, h4Candles, currentPrice) {
+function createSignal(candles, h4Candles, currentPrice, d1Candles) {
   const h1 = analyzeTrend(candles, 20, 50);
   const h4 = analyzeTrend(h4Candles, 8, 20);
+  const dailyRequired = d1Candles !== undefined;
+  const d1 = dailyRequired ? analyzeDailyTrend(d1Candles) : null;
 
   const volatilityShock = measureVolatilityShock(candles);
   const base = {
@@ -327,7 +369,9 @@ function createSignal(candles, h4Candles, currentPrice) {
     executionStatus: "RESEARCH_ONLY_NOT_TRADE_READY",
     historicalWinProbability: "UNAVAILABLE",
     backtestStatus: "NOT_INDEPENDENTLY_VALIDATED",
-    timeframe: "H1 + COMPLETED H4",
+    timeframe: dailyRequired ? "D1 + H1 + COMPLETED H4" : "H1 + COMPLETED H4",
+    dailyTrend: d1?.trend || "UNAVAILABLE",
+    dailyConfirmation: d1?.confirmation || "UNAVAILABLE",
     currentPrice,
     liveQuoteStatus: Number.isFinite(currentPrice)
       ? "OK"
@@ -338,7 +382,8 @@ function createSignal(candles, h4Candles, currentPrice) {
     trendDiagnostics: {
       basis: "LAST_COMPLETED_CANDLE_EMA_FAST_SLOW",
       h1: { fastPeriod: 20, slowPeriod: 50, fast: h1.fast ?? null, slow: h1.slow ?? null, close: h1.price ?? null, lastCompletedCandle: h1.lastCompletedCandle ?? null },
-      h4: { fastPeriod: 8, slowPeriod: 20, fast: h4.fast ?? null, slow: h4.slow ?? null, close: h4.price ?? null, lastCompletedCandle: h4.lastCompletedCandle ?? null }
+      h4: { fastPeriod: 8, slowPeriod: 20, fast: h4.fast ?? null, slow: h4.slow ?? null, close: h4.price ?? null, lastCompletedCandle: h4.lastCompletedCandle ?? null },
+      d1: d1 ? { fastPeriod: 20, slowPeriod: 50, fast: d1.fast ?? null, slow: d1.slow ?? null, close: d1.price ?? null, emaTrend: d1.emaTrend || d1.trend, confirmation: d1.confirmation, pricePosition: d1.pricePosition || "UNAVAILABLE", lastCompletedCandle: d1.lastCompletedCandle ?? null } : null
     }
   };
 
@@ -356,6 +401,10 @@ function createSignal(candles, h4Candles, currentPrice) {
       status: "WAIT",
       reason: "INSUFFICIENT_H1_H4_DATA"
     };
+  }
+
+  if (dailyRequired && (!d1 || !d1.valid)) {
+    return { ...base, status: "WAIT", reason: "D1_HISTORY_INSUFFICIENT", blockReasons: ["D1_HISTORY_INSUFFICIENT"] };
   }
 
   const entry = h1.price;
@@ -378,6 +427,20 @@ function createSignal(candles, h4Candles, currentPrice) {
       blockReasons: ["H1_H4_NOT_ALIGNED"],
       h1Trend: h1.trend,
       h4Trend: h4.trend
+    };
+  }
+
+  if (dailyRequired && d1.confirmation !== h1.trend) {
+    return {
+      ...base,
+      ...entryFields,
+      status: "WAIT",
+      reason: "D1_DIRECTION_NOT_CONFIRMED",
+      blockReasons: ["D1_DIRECTION_NOT_CONFIRMED"],
+      h1Trend: h1.trend,
+      h4Trend: h4.trend,
+      dailyTrend: d1.trend,
+      dailyConfirmation: d1.confirmation
     };
   }
 
@@ -593,6 +656,18 @@ module.exports = async function handler(req, res) {
     const candles = normalizeCandles(values);
     const h4Candles = aggregateH4(candles);
 
+    const dailyUrl = new URL("https://api.twelvedata.com/time_series");
+    dailyUrl.searchParams.set("symbol", SYMBOL);
+    dailyUrl.searchParams.set("interval", "1day");
+    dailyUrl.searchParams.set("outputsize", "300");
+    dailyUrl.searchParams.set("timezone", "UTC");
+    const dailyResponse = await fetch(dailyUrl, { headers: { Authorization: `apikey ${key}` } });
+    const dailyBody = await dailyResponse.json();
+    const dailyValues = Array.isArray(dailyBody.values) ? dailyBody.values : dailyBody[SYMBOL]?.values;
+    const dailyCandles = dailyResponse.ok && dailyBody.status !== "error" && Array.isArray(dailyValues)
+      ? normalizeDailyCandles(dailyValues)
+      : [];
+
     if (candles.length < 400 || h4Candles.length < 100) {
       return res.status(422).json({
         ok: false,
@@ -600,6 +675,15 @@ module.exports = async function handler(req, res) {
         candleCount: candles.length,
         h4CandleCount: h4Candles.length,
         required: { completedH1: 400, completedH4: 100 }
+      });
+    }
+
+    if (dailyCandles.length < 100) {
+      return res.status(422).json({
+        ok: false,
+        error: "D1_HISTORY_INSUFFICIENT",
+        completedDailyCount: dailyCandles.length,
+        requiredCompletedDaily: 100
       });
     }
 
@@ -631,9 +715,9 @@ module.exports = async function handler(req, res) {
 
     const h1CandleFreshness = checkLatestCompletedH1Freshness(candles);
     const signal = marketDataContinuity.continuous && h1CandleFreshness.fresh
-      ? createSignal(candles, h4Candles, quote.status === "ok" ? quote.price : null)
+      ? createSignal(candles, h4Candles, quote.status === "ok" ? quote.price : null, dailyCandles)
       : {
-          ...createSignal(candles, h4Candles, null),
+          ...createSignal(candles, h4Candles, null, dailyCandles),
           reason: !marketDataContinuity.continuous
             ? marketDataContinuity.reason
             : h1CandleFreshness.reason,
@@ -654,8 +738,10 @@ module.exports = async function handler(req, res) {
       market: MARKET,
       symbol: SYMBOL,
       provider: "Twelve Data",
-      timeframe: "H1 + COMPLETED H4",
+      timeframe: "D1 + H1 + COMPLETED H4",
       candleCount: candles.length,
+      completedD1Count: dailyCandles.length,
+      lastCompletedD1: dailyCandles[dailyCandles.length - 1]?.datetime || null,
       completedH4Count: h4Candles.length,
       firstCandle: candles[0].datetime,
       lastCandle: candles[candles.length - 1].datetime,
@@ -682,6 +768,7 @@ module.exports = async function handler(req, res) {
       },
       h1: analyzeTrend(candles, 20, 50),
       h4: analyzeTrend(h4Candles, 8, 20),
+      d1: analyzeDailyTrend(dailyCandles),
       signal,
       executionStatus: "RESEARCH_ONLY_NOT_TRADE_READY",
       warning:
@@ -703,4 +790,4 @@ module.exports = async function handler(req, res) {
 
 
 // Export pure functions for deterministic automated tests. The default export remains the Vercel handler.
-module.exports.__test = { parseTime, normalizeCandles, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, createSignal, getLatestQuote, getXmGoldMarketSession };
+module.exports.__test = { parseTime, normalizeCandles, normalizeDailyCandles, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, analyzeDailyTrend, createSignal, getLatestQuote, getXmGoldMarketSession };
