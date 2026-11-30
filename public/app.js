@@ -75,7 +75,7 @@ function renderSignal(signal) {
   html += '<p class="signal-muted">Karar açıklaması: ' + esc(reasonLabel) + '</p>' +
     (blockers.length > 1 ? '<p class="signal-muted">Aynı anda geçersiz kalan tüm koşullar: ' + blockers.map(esc).join(' · ') + '</p>' : '') +
     '<p class="risk-note">RESEARCH_ONLY_NOT_TRADE_READY · Bu sistem emir göndermez. Bağımsız ileri test tamamlanmadığı için kazanma olasılığı üretilmez.</p>';
-  html += '<p class="risk-note">H4 mumları UTC 00:00 / 04:00 / 08:00 / 12:00 / 16:00 / 20:00 sınırlarında oluşturulur. XM MT5 sunucu saatiyle H4 hizalaması doğrulanmadı; XM grafiğiyle aynı H4 trendi varsayma.</p>' +
+  html += '<p class="risk-note">D1 mumları Twelve Data UTC gününe göre alınır; XM MT5 sunucu günüyle hizalaması doğrulanmadı. H4 mumları UTC 00:00 / 04:00 / 08:00 / 12:00 / 16:00 / 20:00 sınırlarında oluşturulur; XM MT5 H4 hizalaması da doğrulanmadı. XM grafiğiyle birebir aynı mumları varsayma.</p>' +
     '<p class="risk-note">Geri testte giriş mesafesi sonraki H1 açılışıyla yaklaşık modellenir; canlı panelde son 1 dakikalık mum kapanışı kullanılır. Bu nedenle canlı ve tarihsel giriş koşulları birebir aynı değildir.</p>';
 
 
