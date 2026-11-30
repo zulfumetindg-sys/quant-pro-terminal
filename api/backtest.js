@@ -803,7 +803,7 @@ function runForwardTest(candles, h4, indicators, slippage) {
     periodStart: new Date(FORWARD_START).toISOString(),
     spreadUSD: SPREAD_USD,
     slippagePerSideUSD: slippage,
-    strategy: "V9_UNCHANGED",
+    strategy: "H1_H4_INTRADAY_V1_D1_DIAGNOSTIC_ONLY",
     integrity,
     closedTradeMetrics: integrity.valid ? getMetrics(trades) : null,
     volatilityDiagnostics: summarizeVolatilityDiagnostics([...trades, openTrade]),
