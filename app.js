@@ -40,7 +40,7 @@ function renderSignal(signal) {
 
   let html = '<div class="signal-top"><span class="signal-side ' +
     (side === "BUY" ? "buy" : side === "SELL" ? "sell" : "wait") +
-    '">' + label + '</span><span class="signal-muted">XAUUSD · D1 + H1 + tamamlanmış H4</span></div>';
+    '">' + label + '</span><span class="signal-muted">XAUUSD · H1 + tamamlanmış H4 · D1 yardımcı</span></div>';
 
   html += '<div class="signal-grid">' +
     '<div><small>Twelve Data son 1 dk mum kapanışı</small><b>' + fmt(signal.currentPrice) + '</b></div>' +
@@ -50,7 +50,7 @@ function renderSignal(signal) {
     '<div><small>Brüt risk / getiri (maliyet öncesi)</small><b>' + esc(signal.riskReward || "—") + '</b></div>' +
     '<div><small>Son tamamlanmış H1 kapanışına mesafe</small><b>' + (signal.entryDistancePercent == null ? "—" : esc(signal.entryDistancePercent) + "%") + '</b></div>' +
     '<div><small>Geçmiş kazanma oranı</small><b>' + esc(signal.historicalWinProbability || "UNAVAILABLE") + '</b></div>' +
-    '<div><small>EMA yön teyidi · D1 / H1 / H4</small><b>' + trend(signal.dailyTrend) + ' / ' + trend(signal.h1Trend) + ' / ' + trend(signal.h4Trend) + '</b></div>' +
+    '<div><small>EMA yön teyidi · H1 / H4</small><b>' + trend(signal.dailyTrend) + ' / ' + trend(signal.h1Trend) + ' / ' + trend(signal.h4Trend) + '</b></div>' +
     '<div><small>Fiyatın son tamamlanmış D1 kapanışına farkı</small><b>' + priceMove(signal.priceChangeFromLastCompletedD1ClosePercent) + '</b></div>' +
     '<div><small>Fiyatın son tamamlanmış H1 kapanışına farkı</small><b>' + priceMove(signal.priceChangeFromLastCompletedH1ClosePercent) + '</b></div>' +
     '<div><small>Son H1 volatilite / önceki 14 H1 ortalaması</small><b>' +
@@ -83,14 +83,13 @@ function renderSignal(signal) {
     };
     html += '<h3>Trendin sayısal kontrolü · son tamamlanmış mum</h3><div class="signal-grid">' +
       row('D1', td.d1) + row('H1', td.h1) + row('H4', td.h4) + '</div>' +
-      '<p class="signal-muted">D1 teyidi: ' + esc(signal.dailyConfirmation || "VERİ YOK") +
-      ' · EMA sıralaması tek başına fiyat yönü değildir. Son kapanışın ve güncel fiyatın EMA seviyelerine göre konumu ayrıca değerlendirilir. D1 / H1 / H4 aynı yönü desteklemediğinde sinyal engellenir.</p>';
+      '<p class="signal-muted">D1 yardımcı yönü: ' + esc(signal.dailyConfirmation || "VERİ YOK") +
+      ' · EMA sıralaması tek başına fiyat yönü değildir. Son kapanışın ve güncel fiyatın EMA seviyelerine göre konumu ayrıca değerlendirilir. D1 yalnızca yardımcı göstergedir; sinyal kararını H1 ve tamamlanmış H4 verir.</p>';
   }
 
 
   const reasonLabels = {
     XM_MARKET_CLOSED: "XM altın piyasası kapalı. AL/SAT sinyali ve bildirimler engellendi.",
-    D1_DIRECTION_NOT_CONFIRMED: "D1, H1 ve H4 kapanış teyitleri aynı yönü desteklemiyor. Tüm zaman dilimleri aynı yönü göstermeden sinyal verilmez.",
     H1_H4_NOT_ALIGNED: (() => { const h1 = signal.trendDiagnostics?.h1?.confirmation || signal.h1Trend; const h4 = signal.trendDiagnostics?.h4?.confirmation || signal.h4Trend; if (h1 === "WAIT" && h4 === "WAIT") return "H1 ve H4 zaman dilimlerinde geçerli yön teyidi yok. EMA sıralaması ile tamamlanmış mum kapanışı aynı yönü doğrulamıyor."; if (h1 === "WAIT" || h4 === "WAIT") return "H1 veya H4 zaman dilimlerinden birinde kapanış teyidi eksik. İki zaman dilimi de aynı yönü doğrulamadan sinyal verilmez."; return "H1 ve H4 yön teyitleri aynı değil. İki zaman dilimi aynı yönü doğrulamadan sinyal verilmez."; })(),
     MACD_HISTOGRAM_NOT_CONFIRMED: "MACD histogramı seçilen yönü doğrulamıyor.",
     ENTRY_TOO_FAR_FROM_PRICE: "Fiyat, son tamamlanmış H1 kapanışına göre izin verilen mesafe sınırının dışında.",
@@ -102,7 +101,7 @@ function renderSignal(signal) {
   html += '<p class="signal-muted">Karar açıklaması: ' + esc(reasonLabel) + '</p>' +
     (blockers.length > 1 ? '<p class="signal-muted">Aynı anda geçersiz kalan tüm koşullar: ' + blockers.map(esc).join(' · ') + '</p>' : '') +
     '<p class="risk-note">RESEARCH_ONLY_NOT_TRADE_READY · Bu sistem emir göndermez. Bağımsız ileri test tamamlanmadığı için kazanma olasılığı üretilmez.</p>';
-  html += '<p class="risk-note">D1 mumları Twelve Data UTC gününe göre alınır; XM MT5 sunucu günüyle hizalaması doğrulanmadı. H4 mumları UTC 00:00 / 04:00 / 08:00 / 12:00 / 16:00 / 20:00 sınırlarında oluşturulur; XM MT5 H4 hizalaması da doğrulanmadı. XM grafiğiyle birebir aynı mumları varsayma.</p>' +
+  html += '<p class="risk-note">D1 yalnızca yardımcı bağlamdır; sinyal kararını H1 + tamamlanmış H4 verir. D1 mumları Twelve Data UTC gününe göre alınır; XM MT5 sunucu günüyle hizalaması doğrulanmadı. H4 mumları UTC 00:00 / 04:00 / 08:00 / 12:00 / 16:00 / 20:00 sınırlarında oluşturulur; XM MT5 H4 hizalaması da doğrulanmadı. XM grafiğiyle birebir aynı mumları varsayma.</p>' +
     '<p class="risk-note">Geri testte giriş mesafesi sonraki H1 açılışıyla yaklaşık modellenir; canlı panelde son 1 dakikalık mum kapanışı kullanılır. Bu nedenle canlı ve tarihsel giriş koşulları birebir aynı değildir.</p>';
 
 
