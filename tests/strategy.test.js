@@ -1686,3 +1686,29 @@ test("EUR position sizing blocks when minimum volume exceeds the risk budget", (
   assert.equal(result.ok, false);
   assert.equal(result.reason, "MINIMUM_VOLUME_EXCEEDS_RISK_BUDGET");
 });
+
+
+test("live signal exposes completed-candle EMA diagnostics and no account sizing assumptions", () => {
+  const base = Date.UTC(2026, 0, 5, 0, 0, 0);
+  const candles = Array.from({ length: 600 }, (_, i) => {
+    const close = 2300 + i * 0.12 + 0.3 * Math.sin(i / 7);
+    return {
+      time: base + i * 3600000,
+      datetime: new Date(base + i * 3600000).toISOString(),
+      open: close - 0.05,
+      high: close + 0.5,
+      low: close - 0.5,
+      close
+    };
+  });
+  const h4 = live.aggregateH4(candles);
+  const signal = live.createSignal(candles, h4, candles[candles.length - 1].close + 10);
+  assert.equal(signal.status, "WAIT");
+  assert.ok(signal.trendDiagnostics.h1.fast > signal.trendDiagnostics.h1.slow);
+  assert.ok(signal.trendDiagnostics.h4.fast > signal.trendDiagnostics.h4.slow);
+  assert.equal(signal.reason, "ENTRY_TOO_FAR_FROM_PRICE");
+  assert.deepEqual(signal.blockReasons, ["ENTRY_TOO_FAR_FROM_PRICE"]);
+  assert.equal(signal.accountBalanceScenariosEUR, undefined);
+  assert.equal(signal.riskBudgetScenariosEUR, undefined);
+  assert.equal(signal.maxRiskPercent, undefined);
+});
