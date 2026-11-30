@@ -106,7 +106,6 @@ function renderSignal(signal) {
       const emaSide = !valid ? "VERİ YOK" : d.fast > d.slow ? "AL yönlü EMA sıralaması" : d.fast < d.slow ? "SAT yönlü EMA sıralaması" : "NÖTR EMA sıralaması";
       const confirmation = d.confirmation || "WAIT";
       const freshness = name === "H1" ? signal.timeframeFreshness?.h1 : name === "H4" ? signal.timeframeFreshness?.h4 : null;
-      const closeStamp = d.lastCompletedCandle ? new Date(Date.parse(d.lastCompletedCandle) + (name === "H1" ? 3600000 : name === "H4" ? 14400000 : 86400000)).toLocaleString("tr-TR") : "—";
       const freshnessLine = freshness && freshness.closedAt
         ? "Mum kapanışı: " + new Date(freshness.closedAt).toLocaleString("tr-TR") + " · " + Math.floor(freshness.ageSeconds / 60) + " dk önce"
         : "Son mum başlangıcı: " + (d.lastCompletedCandle ? new Date(d.lastCompletedCandle).toLocaleString("tr-TR") : "—");
@@ -138,6 +137,9 @@ function renderSignal(signal) {
     MACD_HISTOGRAM_NOT_CONFIRMED: "MACD histogramı seçilen yönü doğrulamıyor.",
     ENTRY_TOO_FAR_FROM_PRICE: "Fiyat, son tamamlanmış H1 kapanışına göre izin verilen mesafe sınırının dışında.",
     LIVE_QUOTE_UNAVAILABLE: "Güncel fiyat doğrulanamadı; sinyal üretilmedi.",
+    H1_CANDLES_STALE: "Son tamamlanmış H1 mumu bir saatlik güncellik sınırını aştı. Yeni veri gelene kadar işlem yok.",
+    H4_CANDLES_STALE: "Son tamamlanmış H4 mumu dört saatlik güncellik sınırını aştı. Yeni veri gelene kadar işlem yok.",
+    LATEST_H4_STALE_OR_INCOMPLETE: "H4 verisi H1 kapanışına göre eski veya tamamlanmamış. İşlem engellendi.",
   };
   const reasonLabel = reasonLabels[signal.reason] || signal.reason || signal.entryModelWarning || "Sinyal koşulları kontrol edildi.";
   const blockers = Array.isArray(signal.blockReasons) ? signal.blockReasons : (signal.reason ? [signal.reason] : []);
