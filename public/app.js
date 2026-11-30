@@ -44,13 +44,13 @@ function renderSignal(signal) {
 
   html += '<div class="signal-grid">' +
     '<div><small>Twelve Data son 1 dk mum kapanışı</small><b>' + fmt(signal.currentPrice) + '</b></div>' +
-    '<div><small>Varsayımsal giriş (son 1 dk mum close)</small><b>' + fmt(signal.entry) + '</b></div>' +
+    '<div><small>Giriş referansı (yalnızca AL/SAT)</small><b>' + (side === "WAIT" ? "—" : fmt(signal.entry)) + '</b></div>' +
     '<div><small>Stop loss</small><b>' + fmt(signal.sl) + '</b></div>' +
     '<div><small>Take profit</small><b>' + fmt(signal.tp) + '</b></div>' +
     '<div><small>Brüt risk / getiri (maliyet öncesi)</small><b>' + esc(signal.riskReward || "—") + '</b></div>' +
     '<div><small>Son tamamlanmış H1 kapanışına mesafe</small><b>' + (signal.entryDistancePercent == null ? "—" : esc(signal.entryDistancePercent) + "%") + '</b></div>' +
     '<div><small>Geçmiş kazanma oranı</small><b>' + esc(signal.historicalWinProbability || "UNAVAILABLE") + '</b></div>' +
-    '<div><small>EMA kesişimi · D1 / H1 / H4</small><b>' + trend(signal.dailyTrend) + ' / ' + trend(signal.h1Trend) + ' / ' + trend(signal.h4Trend) + '</b></div>' +
+    '<div><small>EMA sıralaması · D1 / H1 / H4</small><b>' + trend(signal.dailyTrend) + ' / ' + trend(signal.h1Trend) + ' / ' + trend(signal.h4Trend) + '</b></div>' +
     '<div><small>Fiyatın son tamamlanmış D1 kapanışına farkı</small><b>' + priceMove(signal.priceChangeFromLastCompletedD1ClosePercent) + '</b></div>' +
     '<div><small>Fiyatın son tamamlanmış H1 kapanışına farkı</small><b>' + priceMove(signal.priceChangeFromLastCompletedH1ClosePercent) + '</b></div>' +
     '<div><small>Son H1 volatilite / önceki 14 H1 ortalaması</small><b>' +
@@ -65,7 +65,7 @@ function renderSignal(signal) {
       const valid = [d.close, d.fast, d.slow].every(value =>
         value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value))
       );
-      const emaSide = !valid ? "VERİ YOK" : d.fast > d.slow ? "AL kesişimi" : d.fast < d.slow ? "SAT kesişimi" : "NÖTR kesişim";
+      const emaSide = !valid ? "VERİ YOK" : d.fast > d.slow ? "AL yönlü EMA sıralaması" : d.fast < d.slow ? "SAT yönlü EMA sıralaması" : "NÖTR EMA sıralaması";
       const relation = !valid ? "Kapanış konumu yok"
         : d.close > d.fast && d.close > d.slow ? "Fiyat iki EMA'nın üzerinde"
         : d.close < d.fast && d.close < d.slow ? "Fiyat iki EMA'nın altında"
@@ -77,14 +77,14 @@ function renderSignal(signal) {
     html += '<h3>Trendin sayısal kontrolü · son tamamlanmış mum</h3><div class="signal-grid">' +
       row('D1', td.d1) + row('H1', td.h1) + row('H4', td.h4) + '</div>' +
       '<p class="signal-muted">D1 teyidi: ' + esc(signal.dailyConfirmation || "VERİ YOK") +
-      ' · EMA kesişim yönü ile fiyatın EMA konumu ayrı ölçümlerdir. D1 / H1 / H4 aynı yönü desteklemediğinde sinyal engellenir.</p>';
+      ' · EMA sıralaması tek başına fiyat yönü değildir. Son kapanışın ve güncel fiyatın EMA seviyelerine göre konumu ayrıca değerlendirilir. D1 / H1 / H4 aynı yönü desteklemediğinde sinyal engellenir.</p>';
   }
 
 
   const reasonLabels = {
     XM_MARKET_CLOSED: "XM altın piyasası kapalı. AL/SAT sinyali ve bildirimler engellendi.",
-    D1_DIRECTION_NOT_CONFIRMED: "D1 günlük teyidi ile H1/H4 EMA kesişim yönü uyuşmuyor. Zaman dilimleri aynı yönü göstermeden sinyal verilmez.",
-    H1_H4_NOT_ALIGNED: "H1 ve H4 EMA kesişim yönleri aynı değil. Zaman dilimleri uyuşmadığı için sinyal engellendi.",
+    D1_DIRECTION_NOT_CONFIRMED: "D1 günlük teyidi ile H1/H4 EMA sıralaması uyuşmuyor. Zaman dilimleri aynı yönü göstermeden sinyal verilmez.",
+    H1_H4_NOT_ALIGNED: "H1 ve H4 EMA sıralaması aynı değil. Zaman dilimleri uyuşmadığı için sinyal engellendi.",
     MACD_HISTOGRAM_NOT_CONFIRMED: "MACD histogramı seçilen yönü doğrulamıyor.",
     ENTRY_TOO_FAR_FROM_PRICE: "Fiyat, son tamamlanmış H1 kapanışına göre izin verilen mesafe sınırının dışında.",
     LIVE_QUOTE_UNAVAILABLE: "Güncel fiyat doğrulanamadı; sinyal üretilmedi.",
