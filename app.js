@@ -50,7 +50,7 @@ function renderSignal(signal) {
     '<div><small>Brüt risk / getiri (maliyet öncesi)</small><b>' + esc(signal.riskReward || "—") + '</b></div>' +
     '<div><small>Son tamamlanmış H1 kapanışına mesafe</small><b>' + (signal.entryDistancePercent == null ? "—" : esc(signal.entryDistancePercent) + "%") + '</b></div>' +
     '<div><small>Geçmiş kazanma oranı</small><b>' + esc(signal.historicalWinProbability || "UNAVAILABLE") + '</b></div>' +
-    '<div><small>EMA sıralaması · D1 / H1 / H4</small><b>' + trend(signal.dailyTrend) + ' / ' + trend(signal.h1Trend) + ' / ' + trend(signal.h4Trend) + '</b></div>' +
+    '<div><small>EMA yön teyidi · D1 / H1 / H4</small><b>' + trend(signal.dailyTrend) + ' / ' + trend(signal.h1Trend) + ' / ' + trend(signal.h4Trend) + '</b></div>' +
     '<div><small>Fiyatın son tamamlanmış D1 kapanışına farkı</small><b>' + priceMove(signal.priceChangeFromLastCompletedD1ClosePercent) + '</b></div>' +
     '<div><small>Fiyatın son tamamlanmış H1 kapanışına farkı</small><b>' + priceMove(signal.priceChangeFromLastCompletedH1ClosePercent) + '</b></div>' +
     '<div><small>Son H1 volatilite / önceki 14 H1 ortalaması</small><b>' +
@@ -66,6 +66,7 @@ function renderSignal(signal) {
         value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value))
       );
       const emaSide = !valid ? "VERİ YOK" : d.fast > d.slow ? "AL yönlü EMA sıralaması" : d.fast < d.slow ? "SAT yönlü EMA sıralaması" : "NÖTR EMA sıralaması";
+      const confirmation = d.confirmation || "WAIT";
       const relation = !valid ? "Kapanış konumu yok"
         : d.close > d.fast && d.close > d.slow ? "Son kapanış iki EMA'nın üzerinde"
         : d.close < d.fast && d.close < d.slow ? "Son kapanış iki EMA'nın altında"
@@ -75,7 +76,7 @@ function renderSignal(signal) {
         : livePrice > d.fast && livePrice > d.slow ? "Güncel fiyat iki EMA'nın üzerinde"
         : livePrice < d.fast && livePrice < d.slow ? "Güncel fiyat iki EMA'nın altında"
         : "Güncel fiyat EMA'ların arasında";
-      return '<div><small>' + name + ' · ' + emaSide + '</small><b>' +
+      return '<div><small>' + name + ' · ' + emaSide + ' · kapanış teyidi: ' + trend(confirmation) + '</small><b>' +
         'EMA' + d.fastPeriod + ': ' + fmt(d.fast) + ' · EMA' + d.slowPeriod + ': ' + fmt(d.slow) +
         '</b><small>Son kapanış: ' + fmt(d.close) + ' · ' + relation + '</small>' +
         '<small>Canlı referans fiyat: ' + fmt(signal.currentPrice) + ' · ' + liveRelation + '</small></div>';
@@ -89,8 +90,8 @@ function renderSignal(signal) {
 
   const reasonLabels = {
     XM_MARKET_CLOSED: "XM altın piyasası kapalı. AL/SAT sinyali ve bildirimler engellendi.",
-    D1_DIRECTION_NOT_CONFIRMED: "D1 günlük teyidi ile H1/H4 EMA sıralaması uyuşmuyor. Zaman dilimleri aynı yönü göstermeden sinyal verilmez.",
-    H1_H4_NOT_ALIGNED: "H1 ve H4 EMA sıralaması aynı değil. Zaman dilimleri uyuşmadığı için sinyal engellendi.",
+    D1_DIRECTION_NOT_CONFIRMED: "D1, H1 ve H4 kapanış teyitleri aynı yönü desteklemiyor. Tüm zaman dilimleri aynı yönü göstermeden sinyal verilmez.",
+    H1_H4_NOT_ALIGNED: "H1 ve H4 yön teyidi aynı değil. EMA sıralaması ve son kapanış birlikte onaylanmadan sinyal verilmez.",
     MACD_HISTOGRAM_NOT_CONFIRMED: "MACD histogramı seçilen yönü doğrulamıyor.",
     ENTRY_TOO_FAR_FROM_PRICE: "Fiyat, son tamamlanmış H1 kapanışına göre izin verilen mesafe sınırının dışında.",
     LIVE_QUOTE_UNAVAILABLE: "Güncel fiyat doğrulanamadı; sinyal üretilmedi.",
@@ -308,7 +309,7 @@ function loadFreeAnalysis() {
   const lines = [];
   lines.push("ÜCRETSİZ KURAL TABANLI TEKNİK AÇIKLAMA");
   lines.push("Karar: " + (side === "BUY" ? "AL" : side === "SELL" ? "SAT" : "İŞLEM YOK"));
-  lines.push("EMA kesişimleri · D1: " + trend(s.dailyTrend) + " · H1: " + trend(s.h1Trend) + " · H4: " + trend(s.h4Trend));
+  lines.push("EMA yön teyidi · D1: " + trend(s.dailyTrend) + " · H1: " + trend(s.h1Trend) + " · H4: " + trend(s.h4Trend));
   lines.push("Fiyatın son tamamlanmış D1 kapanışına farkı: " + (s.priceChangeFromLastCompletedD1ClosePercent == null ? "hesaplanamadı" : priceMove(s.priceChangeFromLastCompletedD1ClosePercent)) + ".");
   const shock = s.volatilityShock;
   lines.push("Son H1 volatilite oranı: " +
