@@ -150,15 +150,16 @@ function checkLatestCompletedH1Freshness(candles, now = Date.now(), maxAgeMs = 3
   if (!Number.isFinite(closedAt) || !Number.isFinite(ageMs) || ageMs < 0) {
     return { fresh: false, ageMs: null, reason: "H1_CANDLE_CLOSE_TIME_INVALID" };
   }
-  if (ageMs > maxAgeMs) {
-    return { fresh: false, ageMs, reason: "H1_CANDLES_STALE" };
-  }
-  return {
-    fresh: true, ageMs, reason: null,
+  const freshness = {
+    ageMs,
     closedAt: new Date(closedAt).toISOString(),
     ageSeconds: Math.floor(ageMs / 1000),
     maxAgeSeconds: Math.floor(maxAgeMs / 1000)
   };
+  if (ageMs > maxAgeMs) {
+    return { ...freshness, fresh: false, reason: "H1_CANDLES_STALE" };
+  }
+  return { ...freshness, fresh: true, reason: null };
 }
 
 function checkLatestCompletedH4Freshness(candles, now = Date.now(), maxAgeMs = 4 * 3600000) {
