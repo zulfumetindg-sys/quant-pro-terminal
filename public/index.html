@@ -7,7 +7,7 @@
   <meta name="description" content="QUANT PRO yalnızca XAUUSD altın analiz ve sinyal terminali">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=0.8.21">
+  <link rel="stylesheet" href="styles.css?v=0.8.24">
   <title>QUANT PRO · XAUUSD</title>
 </head>
 <body>
@@ -27,7 +27,7 @@
       <div>
         <div class="eyebrow">ALTIN · XAUUSD</div>
         <h1>Altın işlem paneli</h1>
-        <p>Tek piyasa · H1 / tamamlanmış H4 analiz · Sadece AL / SAT koşulları</p>
+        <p>Tek piyasa · H1 / tamamlanmış H4 analiz · Nihai AL / SAT veya İŞLEM YOK</p>
       </div>
       <div class="intro-actions">
         <button class="refresh-btn" id="refreshBtn"><span>↻</span> Altın verisini yenile</button>
@@ -45,7 +45,7 @@
         <div><div class="eyebrow">MOBILE ALERTS</div><h2>Yeni sinyal bildirimleri</h2></div>
         <span class="pill blue">İSTEĞE BAĞLI</span>
       </div>
-      <p class="signal-muted">Bildirim iznini yalnızca düğmeye bastığında ister. Yeni ve geçerliliği devam eden AL/SAT sinyali bildirilir. Arka plan bildirimi için cihazda izin ve push aboneliği gerekir. Piyasa kapalıyken veya eski sinyal için bildirim gönderilmez.</p>
+      <p class="signal-muted">Bildirim iznini yalnızca düğmeye bastığında ister. Yalnızca tüm filtreleri geçen nihai AL/SAT sinyali bildirilir. Arka plan bildirimi için cihazda izin ve push aboneliği gerekir. Piyasa kapalıyken veya eski sinyal için bildirim gönderilmez.</p>
       <div class="backtest-tools">
         <button class="connect-btn" id="signalNotificationBtn">Sinyal bildirimlerini etkinleştir</button>
         <div id="signalNotificationStatus" class="journal-status">Bildirimler kapalı. Bu özellik emir göndermez ve XM hesabına bağlanmaz.</div>
@@ -85,19 +85,6 @@
       </div>
     </section>
 
-    <section class="risk-panel" id="risk-panel">
-      <div class="section-head compact">
-        <div><div class="eyebrow">RISK MANAGEMENT</div><h2>Altın risk ayarları</h2></div>
-        <span class="pill blue">ARAŞTIRMA</span>
-      </div>
-      <div class="risk-grid">
-        <div><span>Örnek hesap</span><strong>1.000 USD</strong></div>
-        <div><span>İşlem başı azami risk</span><strong>%0,5</strong></div>
-        <div><span>Minimum R:R</span><strong>1 : 1,8</strong></div>
-        <div><span>Zaman dilimi</span><strong>H1 + H4</strong></div>
-      </div>
-      <p class="risk-note">Başlangıç risk ayarlarıdır; emir gönderilmez. Lot hesabı ve gerçek piyasa maliyetleri doğrulanmamıştır; %0,5 yalnızca araştırma amaçlı risk referansıdır.</p>
-    </section>
 
     <section class="journal-panel" id="manual-journal">
       <div class="section-head compact">
@@ -137,11 +124,11 @@
       <div id="journalHistory" class="journal-records"></div>
     </section>
 
-    <footer><span>QUANT PRO · v0.8.23 · XAUUSD ONLY</span><span>Yalnızca analiz · Otomatik emir yok · Trade-ready değil</span></footer>
+    <footer><span>QUANT PRO · v0.8.24 · XAUUSD ONLY</span><span>Yalnızca analiz · Otomatik emir yok · Trade-ready değil</span></footer>
   </main>
 
-  <script src="forward-archive.js?v=0.8.21"></script>
-  <script src="signal-notification-policy.js?v=0.8.21"></script>
-  <script src="app.js?v=0.8.21"></script>
+  <script src="forward-archive.js?v=0.8.24"></script>
+  <script src="signal-notification-policy.js?v=0.8.24"></script>
+  <script src="app.js?v=0.8.24"></script>
 </body>
 </html>
