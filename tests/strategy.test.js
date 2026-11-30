@@ -1706,8 +1706,9 @@ test("live signal exposes completed-candle EMA diagnostics and no account sizing
   assert.equal(signal.status, "WAIT");
   assert.ok(signal.trendDiagnostics.h1.fast > signal.trendDiagnostics.h1.slow);
   assert.ok(signal.trendDiagnostics.h4.fast > signal.trendDiagnostics.h4.slow);
-  assert.equal(signal.reason, "ENTRY_TOO_FAR_FROM_PRICE");
-  assert.deepEqual(signal.blockReasons, ["ENTRY_TOO_FAR_FROM_PRICE"]);
+  assert.equal(signal.reason, "MACD_HISTOGRAM_NOT_CONFIRMED");
+  assert.ok(signal.entryDistancePercent > 0.10);
+  assert.deepEqual(signal.blockReasons, ["MACD_HISTOGRAM_NOT_CONFIRMED", "ENTRY_TOO_FAR_FROM_PRICE"]);
   assert.equal(signal.accountBalanceScenariosEUR, undefined);
   assert.equal(signal.riskBudgetScenariosEUR, undefined);
   assert.equal(signal.maxRiskPercent, undefined);
