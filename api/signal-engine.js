@@ -364,8 +364,9 @@ function analyzeTrend(candles, fastPeriod, slowPeriod) {
 function createSignal(candles, h4Candles, currentPrice, d1Candles) {
   const h1 = analyzeTrend(candles, 20, 50);
   const h4 = analyzeTrend(h4Candles, 8, 20);
-  const dailyRequired = d1Candles !== undefined;
-  const d1 = dailyRequired ? analyzeDailyTrend(d1Candles) : null;
+  const d1 = Array.isArray(d1Candles) && d1Candles.length >= 50
+    ? analyzeDailyTrend(d1Candles)
+    : null;
 
   const volatilityShock = measureVolatilityShock(candles);
   const changeFromClosePercent = (price, reference) =>
@@ -379,7 +380,8 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles) {
     executionStatus: "RESEARCH_ONLY_NOT_TRADE_READY",
     historicalWinProbability: "UNAVAILABLE",
     backtestStatus: "NOT_INDEPENDENTLY_VALIDATED",
-    timeframe: dailyRequired ? "D1 + H1 + COMPLETED H4" : "H1 + COMPLETED H4",
+    timeframe: "H1 + COMPLETED H4",
+    dailyRole: "AUXILIARY_DIAGNOSTIC_ONLY_NOT_A_SIGNAL_FILTER",
     dailyTrend: d1?.trend || "UNAVAILABLE",
     dailyConfirmation: d1?.confirmation || "UNAVAILABLE",
     currentPrice,
@@ -413,10 +415,6 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles) {
     };
   }
 
-  if (dailyRequired && (!d1 || !d1.valid)) {
-    return { ...base, status: "WAIT", reason: "D1_HISTORY_INSUFFICIENT", blockReasons: ["D1_HISTORY_INSUFFICIENT"] };
-  }
-
   const entry = h1.price;
   const distance =
     Math.abs(currentPrice - entry) / Math.abs(entry) * 100;
@@ -437,20 +435,6 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles) {
       blockReasons: ["H1_H4_NOT_ALIGNED"],
       h1Trend: h1.trend,
       h4Trend: h4.trend
-    };
-  }
-
-  if (dailyRequired && d1.confirmation !== h1.trend) {
-    return {
-      ...base,
-      ...entryFields,
-      status: "WAIT",
-      reason: "D1_DIRECTION_NOT_CONFIRMED",
-      blockReasons: ["D1_DIRECTION_NOT_CONFIRMED"],
-      h1Trend: h1.trend,
-      h4Trend: h4.trend,
-      dailyTrend: d1.trend,
-      dailyConfirmation: d1.confirmation
     };
   }
 
@@ -688,15 +672,6 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    if (dailyCandles.length < 100) {
-      return res.status(422).json({
-        ok: false,
-        error: "D1_HISTORY_INSUFFICIENT",
-        completedDailyCount: dailyCandles.length,
-        requiredCompletedDaily: 100
-      });
-    }
-
     const marketDataContinuity = checkRecentMarketDataContinuity(candles, h4Candles);
 
     let quote;
@@ -743,12 +718,13 @@ module.exports = async function handler(req, res) {
 
     const payload = {
       ok: true,
-      engine: "QUANT PRO XAUUSD SIGNAL ENGINE V11",
+      engine: "QUANT PRO XAUUSD SIGNAL ENGINE V12",
       mode: "SIGNALS_ONLY",
       market: MARKET,
       symbol: SYMBOL,
       provider: "Twelve Data",
-      timeframe: "D1 + H1 + COMPLETED H4",
+      timeframe: "H1 + COMPLETED H4",
+      dailyRole: "AUXILIARY_DIAGNOSTIC_ONLY_NOT_A_SIGNAL_FILTER",
       candleCount: candles.length,
       completedD1Count: dailyCandles.length,
       lastCompletedD1: dailyCandles[dailyCandles.length - 1]?.datetime || null,
@@ -756,8 +732,8 @@ module.exports = async function handler(req, res) {
       firstCandle: candles[0].datetime,
       lastCandle: candles[candles.length - 1].datetime,
       strategy: {
-        d1EMA: "20/50",
-        d1Confirmation: "EMA20/50_DIRECTION_AND_COMPLETED_CLOSE_BEYOND_BOTH",
+        d1EMA: "20/50_DIAGNOSTIC_ONLY",
+        d1Role: "NON_BLOCKING_CONTEXT_ONLY",
         h1EMA: "20/50",
         h1Confirmation: "EMA20/50_DIRECTION_AND_COMPLETED_CLOSE_BEYOND_BOTH",
         h4EMA: "8/20",
@@ -785,9 +761,9 @@ module.exports = async function handler(req, res) {
       d1: analyzeDailyTrend(dailyCandles),
       signal,
       executionStatus: "RESEARCH_ONLY_NOT_TRADE_READY",
-      dailyCandleAlignment: "TWELVE_DATA_UTC_D1; XM_MT5_SERVER_DAY_ALIGNMENT_NOT_VERIFIED",
+      dailyCandleAlignment: "TWELVE_DATA_UTC_D1; DIAGNOSTIC_ONLY; XM_MT5_SERVER_DAY_ALIGNMENT_NOT_VERIFIED",
       warning:
-        "D1 mumları UTC gününe göredir; XM MT5 D1 sunucu günü hizalaması doğrulanmamıştır. Fiyat zaman damgası en fazla 180 saniye eski olmalıdır. Bid/ask, gerçek spread, kayma, komisyon ve bağımsız ileri test doğrulanmamıştır.",
+        "Ana sinyal H1 + tamamlanmış H4 ile üretilir; D1 yalnızca yardımcı bağlamdır ve sinyali engellemez. D1 mumları UTC gününe göredir; XM MT5 D1 sunucu günü hizalaması doğrulanmamıştır. Fiyat zaman damgası en fazla 180 saniye eski olmalıdır. Bid/ask, gerçek spread, kayma, komisyon ve bağımsız ileri test doğrulanmamıştır.",
       generatedAt: new Date().toISOString()
     };
     cachedPayload = payload;
