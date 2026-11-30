@@ -54,7 +54,8 @@ function renderSignal(signal) {
     '</div>' +
     '<p class="signal-muted">Volatilite ölçümü yalnızca tanısaldır; doğrulanmış eşik bulunmadığı için tek başına AL/SAT kararını engellemez.</p>';
 
-  html += '<p class="signal-muted">' + esc(signal.reason || signal.entryModelWarning || "Sinyal koşulları kontrol edildi.") + '</p>' +
+  const reasonLabel = signal.reason === "XM_MARKET_CLOSED" ? "XM altın piyasası kapalı. AL/SAT sinyali ve bildirimler engellendi." : (signal.reason || signal.entryModelWarning || "Sinyal koşulları kontrol edildi.");
+  html += '<p class="signal-muted">' + esc(reasonLabel) + '</p>' +
     '<p class="risk-note">RESEARCH_ONLY_NOT_TRADE_READY · Bu sistem emir göndermez. Bağımsız ileri test tamamlanmadığı için kazanma olasılığı üretilmez.</p>';
   html += '<p class="risk-note">H4 mumları UTC 00:00 / 04:00 / 08:00 / 12:00 / 16:00 / 20:00 sınırlarında oluşturulur. XM MT5 sunucu saatiyle H4 hizalaması doğrulanmadı; XM grafiğiyle aynı H4 trendi varsayma.</p>' +
     '<p class="risk-note">Geri testte giriş mesafesi sonraki H1 açılışıyla yaklaşık modellenir; canlı panelde son 1 dakikalık mum kapanışı kullanılır. Bu nedenle canlı ve tarihsel giriş koşulları birebir aynı değildir.</p>';
@@ -220,7 +221,11 @@ async function loadSignal(force = false) {
       " · " + (payload.candleCount ?? "—") + " tamamlanmış H1 mum" +
       " · " + (payload.completedH4Count ?? "—") + " tamamlanmış H4 mum";
 
-    if (online) {
+    if (payload.marketSession && payload.marketSession.isOpen === false) {
+      $("dataStatus").textContent = "PİYASA KAPALI";
+      $("dataDetail").textContent = "XM GOLD işlem saatleri dışında";
+      setNotice("XM altın piyasası kapalı", "XM işlem saatleri dışında AL/SAT sinyali ve bildirim gönderilmez. Piyasa açıldığında güncel fiyat ve veri koşulları yeniden doğrulanır.", "bad");
+    } else if (online) {
       setNotice("Son 1 dakikalık veri zaman damgası kontrol edildi", "Twelve Data quote yanıtındaki son 1 dakikalık mumun zaman damgası " + (payload.quote.ageSeconds ?? "—") + " saniye önce. Fiyat alanı mumun close değeridir; gerçek tick veya işlem yapılabilir bid/ask değildir. Spread, kayma ve komisyon doğrulanmamıştır.", "ok");
     } else {
       setNotice("Fiyat güncelliği doğrulanamadı", "Zaman damgası eksik veya 180 saniyeden eski. Güvenlik gereği AL/SAT sinyali üretilmedi.", "bad");
