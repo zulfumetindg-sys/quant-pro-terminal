@@ -284,6 +284,10 @@ async function loadSignal(force = false) {
     return;
   }
 
+  if (refreshTimer) {
+    clearTimeout(refreshTimer);
+    refreshTimer = null;
+  }
   const button = $("refreshBtn");
   button.disabled = true;
   button.textContent = "Altın verisi alınıyor…";

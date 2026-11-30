@@ -1907,6 +1907,7 @@ test("refresh guard is described as local protection and old signals expire when
   assert.match(app, /Fiyat güncelliği süresi doldu/);
   assert.match(app, /MAX_VISIBLE_QUOTE_AGE_MS = 180000/);
   assert.match(app, /setInterval\(refreshVisibleSignalFreshness, 15000\)/);
+  assert.match(app, /if \(refreshTimer\) \{\s*clearTimeout\(refreshTimer\);\s*refreshTimer = null;/);
 });
 
 test("root and published entry points and service workers remain synchronized", () => {
