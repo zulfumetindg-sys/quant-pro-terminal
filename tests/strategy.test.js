@@ -1749,3 +1749,20 @@ test("live signal blocks H1/H4 setup when daily direction is not confirmed", () 
   assert.equal(signal.reason, "D1_DIRECTION_NOT_CONFIRMED");
   assert.equal(signal.dailyConfirmation, "SELL");
 });
+
+
+test("live diagnostics calculate current-price distance from completed D1 and H1 closes", () => {
+  const base = Date.UTC(2026, 0, 5);
+  const h1 = Array.from({ length: 500 }, (_, i) =>
+    candle(base + i * 3600000, 2000 + i * 0.25, 0.8)
+  );
+  const d1Base = Date.UTC(2025, 0, 1);
+  const d1 = Array.from({ length: 120 }, (_, i) =>
+    candle(d1Base + i * 86400000, 5000 - i * 5, 2)
+  );
+  const lastD1Close = d1[d1.length - 1].close;
+  const currentPrice = lastD1Close * 0.99;
+  const signal = live.createSignal(h1, live.aggregateH4(h1), currentPrice, d1);
+  assert.equal(signal.priceChangeFromLastCompletedD1ClosePercent, -1);
+  assert.ok(Number.isFinite(signal.priceChangeFromLastCompletedH1ClosePercent));
+});
