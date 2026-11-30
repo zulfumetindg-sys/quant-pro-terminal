@@ -364,7 +364,13 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles) {
   const d1 = dailyRequired ? analyzeDailyTrend(d1Candles) : null;
 
   const volatilityShock = measureVolatilityShock(candles);
+  const changeFromClosePercent = (price, reference) =>
+    Number.isFinite(price) && Number.isFinite(reference) && reference > 0
+      ? Number((((price - reference) / reference) * 100).toFixed(3))
+      : null;
   const base = {
+    priceChangeFromLastCompletedD1ClosePercent: changeFromClosePercent(currentPrice, d1?.price),
+    priceChangeFromLastCompletedH1ClosePercent: changeFromClosePercent(currentPrice, h1.price),
     volatilityShock,
     executionStatus: "RESEARCH_ONLY_NOT_TRADE_READY",
     historicalWinProbability: "UNAVAILABLE",
