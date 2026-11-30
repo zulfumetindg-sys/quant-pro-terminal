@@ -34,7 +34,7 @@ function renderSignal(signal) {
   const side = signal.status || "WAIT";
   const label = side === "BUY" ? "AL" : side === "SELL" ? "SAT" : "İŞLEM YOK";
   const trend = value => value === "BUY" ? "AL" : value === "SELL" ? "SAT" : "—";
-  const priceMove = value => Number.isFinite(Number(value))
+  const priceMove = value => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value))
     ? (Number(value) > 0 ? "+" : "") + Number(value).toFixed(3) + "%"
     : "—";
 
@@ -62,7 +62,9 @@ function renderSignal(signal) {
   if (td) {
     const row = (name, d) => {
       if (!d) return '';
-      const valid = Number.isFinite(Number(d.close)) && Number.isFinite(Number(d.fast)) && Number.isFinite(Number(d.slow));
+      const valid = [d.close, d.fast, d.slow].every(value =>
+        value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value))
+      );
       const emaSide = !valid ? "VERİ YOK" : d.fast > d.slow ? "AL kesişimi" : d.fast < d.slow ? "SAT kesişimi" : "NÖTR kesişim";
       const relation = !valid ? "Kapanış konumu yok"
         : d.close > d.fast && d.close > d.slow ? "Fiyat iki EMA'nın üzerinde"
