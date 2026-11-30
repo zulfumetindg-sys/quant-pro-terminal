@@ -1815,3 +1815,59 @@ test("live diagnostics calculate current-price distance from completed D1 and H1
   assert.equal(signal.priceChangeFromLastCompletedD1ClosePercent, -1);
   assert.ok(Number.isFinite(signal.priceChangeFromLastCompletedH1ClosePercent));
 });
+
+
+test("published signal panel shows only H1/H4 as decision confirmations and labels D1 auxiliary", () => {
+  const app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+  const published = fs.readFileSync(path.join(__dirname, "..", "public", "app.js"), "utf8");
+  assert.equal(app, published);
+  assert.match(app, /EMA yön teyidi · H1 \/ H4<\/small><b>' \+ trend\(signal\.h1Trend\) \+ ' \/ ' \+ trend\(signal\.h4Trend\)/);
+  assert.match(app, /D1 yardımcı yönü \(sinyali engellemez\)/);
+  assert.doesNotMatch(app, /D1_DIRECTION_NOT_CONFIRMED|EMA yön teyidi · D1:/);
+});
+
+test("HTML and service-worker asset versions are cache-busted together", () => {
+  for (const file of ["index.html", "public/index.html"]) {
+    const html = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+    assert.match(html, /v=0\.8\.33/);
+    assert.match(html, /QUANT PRO · v0\.8\.33/);
+    assert.match(html, /app\.js\?v=0\.8\.33/);
+  }
+  for (const file of ["sw.js", "public/sw.js"]) {
+    const worker = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+    assert.match(worker, /quant-pro-v0-8-33/);
+    assert.match(worker, /app\.js\?v=0\.8\.33/);
+    assert.match(worker, /styles\.css\?v=0\.8\.33/);
+    assert.match(worker, /startsWith\("quant-pro-"\)/);
+  }
+});
+
+test("live H1/H4 signal direction matches historical engine on the same completed bars and next-open proxy", () => {
+  const base = Date.UTC(2026, 0, 5);
+  const data = Array.from({ length: 600 }, (_, i) => {
+    const mid = 2600 + i * 0.035 + 3 * Math.sin(i / 13) + 1.2 * Math.sin(i / 4);
+    return {
+      time: base + i * 3600000,
+      datetime: new Date(base + i * 3600000).toISOString(),
+      open: mid - 0.15,
+      high: mid + 1.1 + 0.2 * Math.sin(i / 5),
+      low: mid - 1.0 - 0.15 * Math.cos(i / 7),
+      close: mid + 0.1 * Math.cos(i / 3)
+    };
+  });
+  const index = 495;
+  const h4 = backtest.makeH4(data);
+  const closeTime = data[index].time + 3600000;
+  const h4Index = h4.findIndex(item => item.end === closeTime);
+  assert.ok(h4Index >= 20);
+  const historical = backtest.getSignal(data, h4, backtest.buildIndicators(data), index, h4Index);
+  assert.ok(historical);
+  const completedH1 = data.slice(0, index + 1);
+  const liveSignal = live.createSignal(
+    completedH1,
+    live.aggregateH4(completedH1),
+    data[index + 1].open
+  );
+  assert.equal(liveSignal.status, historical.side);
+  assert.equal(liveSignal.entryDistancePercent, Number(historical.entryDistancePercent.toFixed(4)));
+});

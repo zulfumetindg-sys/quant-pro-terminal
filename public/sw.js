@@ -1,5 +1,5 @@
-const CACHE="quant-pro-v0-8-29";
-const ASSETS=["./","./index.html","./styles.css","./app.js","./forward-archive.js","./signal-notification-policy.js","./manifest.webmanifest","./icon.svg"];
+const CACHE="quant-pro-v0-8-33";
+const ASSETS=["./","./index.html","./styles.css?v=0.8.33","./app.js?v=0.8.33","./forward-archive.js?v=0.8.33","./signal-notification-policy.js?v=0.8.33","./manifest.webmanifest","./icon.svg"];
 self.addEventListener("install",event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
  await cache.addAll(ASSETS);
@@ -7,7 +7,7 @@ self.addEventListener("install",event=>event.waitUntil((async()=>{
 })()));
 self.addEventListener("activate",event=>event.waitUntil((async()=>{
  const keys=await caches.keys();
- await Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)));
+ await Promise.all(keys.filter(key=>key.startsWith("quant-pro-")&&key!==CACHE).map(key=>caches.delete(key)));
  await self.clients.claim();
 })()));
 self.addEventListener("fetch",event=>{

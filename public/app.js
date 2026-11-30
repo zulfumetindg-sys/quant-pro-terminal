@@ -50,7 +50,7 @@ function renderSignal(signal) {
     '<div><small>Brüt risk / getiri (maliyet öncesi)</small><b>' + esc(signal.riskReward || "—") + '</b></div>' +
     '<div><small>Son tamamlanmış H1 kapanışına mesafe</small><b>' + (signal.entryDistancePercent == null ? "—" : esc(signal.entryDistancePercent) + "%") + '</b></div>' +
     '<div><small>Geçmiş kazanma oranı</small><b>' + esc(signal.historicalWinProbability || "UNAVAILABLE") + '</b></div>' +
-    '<div><small>EMA yön teyidi · H1 / H4</small><b>' + trend(signal.dailyTrend) + ' / ' + trend(signal.h1Trend) + ' / ' + trend(signal.h4Trend) + '</b></div>' +
+    '<div><small>EMA yön teyidi · H1 / H4</small><b>' + trend(signal.h1Trend) + ' / ' + trend(signal.h4Trend) + '</b></div>' +
     '<div><small>Fiyatın son tamamlanmış D1 kapanışına farkı</small><b>' + priceMove(signal.priceChangeFromLastCompletedD1ClosePercent) + '</b></div>' +
     '<div><small>Fiyatın son tamamlanmış H1 kapanışına farkı</small><b>' + priceMove(signal.priceChangeFromLastCompletedH1ClosePercent) + '</b></div>' +
     '<div><small>Son H1 volatilite / önceki 14 H1 ortalaması</small><b>' +
@@ -94,7 +94,6 @@ function renderSignal(signal) {
     MACD_HISTOGRAM_NOT_CONFIRMED: "MACD histogramı seçilen yönü doğrulamıyor.",
     ENTRY_TOO_FAR_FROM_PRICE: "Fiyat, son tamamlanmış H1 kapanışına göre izin verilen mesafe sınırının dışında.",
     LIVE_QUOTE_UNAVAILABLE: "Güncel fiyat doğrulanamadı; sinyal üretilmedi.",
-    D1_HISTORY_INSUFFICIENT: "Güvenilir günlük geçmiş yetersiz; sinyal üretilmedi."
   };
   const reasonLabel = reasonLabels[signal.reason] || signal.reason || signal.entryModelWarning || "Sinyal koşulları kontrol edildi.";
   const blockers = Array.isArray(signal.blockReasons) ? signal.blockReasons : (signal.reason ? [signal.reason] : []);
@@ -299,7 +298,6 @@ function loadFreeAnalysis() {
     LIVE_QUOTE_UNAVAILABLE: "Canlı fiyat doğrulanamadı. Güvenilir fiyat olmadan sinyal üretilemez.",
     INSUFFICIENT_H1_H4_DATA: "Tamamlanmış H1/H4 mum sayısı yetersiz.",
     H1_H4_NOT_ALIGNED: "H1 ve H4 zaman dilimlerinde ortak, tamamlanmış mumlarla doğrulanmış bir yön yok. EMA sıralaması ile son kapanış aynı yönü göstermeden işlem açılmıyor.",
-    D1_DIRECTION_NOT_CONFIRMED: "D1 günlük teyidi ile H1/H4 EMA kesişim yönü uyuşmuyor. Yönler aynı hizaya gelmeden işlem açılmıyor.",
     MACD_HISTOGRAM_NOT_CONFIRMED: "MACD histogramı seçilen yönü doğrulamıyor.",
     ENTRY_TOO_FAR_FROM_PRICE: "Güncel fiyat, son tamamlanmış H1 kapanışından izin verilen %0,10 sınırından fazla uzaklaştı. Fiyat kovalanmadı; yeni H1 koşulu bekleniyor.",
     ATR_UNAVAILABLE: "ATR verisi hesaplanamadı; zarar durdur ve hedef güvenilir biçimde belirlenemiyor."
@@ -308,7 +306,8 @@ function loadFreeAnalysis() {
   const lines = [];
   lines.push("ÜCRETSİZ KURAL TABANLI TEKNİK AÇIKLAMA");
   lines.push("Karar: " + (side === "BUY" ? "AL" : side === "SELL" ? "SAT" : "İŞLEM YOK"));
-  lines.push("EMA yön teyidi · D1: " + trend(s.dailyTrend) + " · H1: " + trend(s.h1Trend) + " · H4: " + trend(s.h4Trend));
+  lines.push("Ana yön teyidi · H1: " + trend(s.h1Trend) + " · H4: " + trend(s.h4Trend) + ".");
+  lines.push("D1 yardımcı yönü (sinyali engellemez): " + trend(s.dailyConfirmation || s.dailyTrend) + ".");
   lines.push("Fiyatın son tamamlanmış D1 kapanışına farkı: " + (s.priceChangeFromLastCompletedD1ClosePercent == null ? "hesaplanamadı" : priceMove(s.priceChangeFromLastCompletedD1ClosePercent)) + ".");
   const shock = s.volatilityShock;
   lines.push("Son H1 volatilite oranı: " +
