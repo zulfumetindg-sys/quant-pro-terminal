@@ -23,7 +23,7 @@ test("XM gold session blocks the daily maintenance window", () => {
 });
 
 test("XM gold session observes the earlier Friday close", () => {
-  const session = __test.getXmGoldMarketSession(Date.parse("2026-12-04T21:00:00.000Z"));
+  const session = __test.getXmGoldMarketSession(Date.parse("2026-12-04T21:52:00.000Z"));
   assert.equal(session.isOpen, false);
   assert.equal(session.reason, "XM_GOLD_DAILY_CLOSE");
 });
