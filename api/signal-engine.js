@@ -733,7 +733,7 @@ module.exports = async function handler(req, res) {
 
     const payload = {
       ok: true,
-      engine: "QUANT PRO XAUUSD SIGNAL ENGINE V9",
+      engine: "QUANT PRO XAUUSD SIGNAL ENGINE V10",
       mode: "SIGNALS_ONLY",
       market: MARKET,
       symbol: SYMBOL,
@@ -746,6 +746,8 @@ module.exports = async function handler(req, res) {
       firstCandle: candles[0].datetime,
       lastCandle: candles[candles.length - 1].datetime,
       strategy: {
+        d1EMA: "20/50",
+        d1Confirmation: "EMA20/50_DIRECTION_AND_COMPLETED_CLOSE_BEYOND_BOTH",
         h1EMA: "20/50",
         h4EMA: "8/20",
         macd: "12/26/9",
@@ -771,8 +773,9 @@ module.exports = async function handler(req, res) {
       d1: analyzeDailyTrend(dailyCandles),
       signal,
       executionStatus: "RESEARCH_ONLY_NOT_TRADE_READY",
+      dailyCandleAlignment: "TWELVE_DATA_UTC_D1; XM_MT5_SERVER_DAY_ALIGNMENT_NOT_VERIFIED",
       warning:
-        "Fiyat zaman damgası en fazla 180 saniye eski olmalıdır. Bid/ask, gerçek spread, kayma, komisyon ve bağımsız ileri test doğrulanmamıştır.",
+        "D1 mumları UTC gününe göredir; XM MT5 D1 sunucu günü hizalaması doğrulanmamıştır. Fiyat zaman damgası en fazla 180 saniye eski olmalıdır. Bid/ask, gerçek spread, kayma, komisyon ve bağımsız ileri test doğrulanmamıştır.",
       generatedAt: new Date().toISOString()
     };
     cachedPayload = payload;
