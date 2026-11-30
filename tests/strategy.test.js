@@ -1715,6 +1715,52 @@ test("live signal exposes completed-candle EMA diagnostics and no account sizing
 });
 
 
+test("H1 and H4 direction require EMA ordering and completed candle close beyond both EMAs", () => {
+  const base = Date.UTC(2026, 0, 5);
+  const rising = Array.from({ length: 600 }, (_, i) =>
+    candle(base + i * 3600000, 2000 + i * 0.25, 0.8)
+  );
+  const bullishH1 = live.analyzeTrend(rising, 20, 50);
+  assert.equal(bullishH1.emaTrend, "BUY");
+  assert.equal(bullishH1.confirmation, "BUY");
+  assert.equal(bullishH1.trend, "BUY");
+  assert.equal(bullishH1.pricePosition, "ABOVE_BOTH_EMAS");
+
+  const bearish = rising.map((item, i) => i === rising.length - 1
+    ? { ...item, close: item.close - 500, high: item.high }
+    : item
+  );
+  const mixedH1 = live.analyzeTrend(bearish, 20, 50);
+  assert.equal(mixedH1.emaTrend, "BUY");
+  assert.equal(mixedH1.confirmation, "WAIT");
+  assert.equal(mixedH1.trend, "WAIT");
+  assert.equal(mixedH1.pricePosition, "BELOW_BOTH_EMAS");
+
+  const down = Array.from({ length: 600 }, (_, i) =>
+    candle(base + i * 3600000, 4000 - i * 0.25, 0.8)
+  );
+  const bearishH1 = live.analyzeTrend(down, 20, 50);
+  assert.equal(bearishH1.emaTrend, "SELL");
+  assert.equal(bearishH1.confirmation, "SELL");
+  assert.equal(bearishH1.pricePosition, "BELOW_BOTH_EMAS");
+});
+
+test("H1/H4 mixed EMA order and close position blocks live signal before D1 alignment", () => {
+  const base = Date.UTC(2026, 0, 5);
+  const rising = Array.from({ length: 600 }, (_, i) =>
+    candle(base + i * 3600000, 2000 + i * 0.25, 0.8)
+  );
+  const mixed = rising.map((item, i) => i === rising.length - 1
+    ? { ...item, close: item.close - 500, high: item.high }
+    : item
+  );
+  const signal = live.createSignal(mixed, live.aggregateH4(mixed), mixed[mixed.length - 1].close);
+  assert.equal(signal.status, "WAIT");
+  assert.ok(["H1_H4_NOT_ALIGNED", "D1_DIRECTION_NOT_CONFIRMED"].includes(signal.reason));
+  assert.equal(signal.trendDiagnostics.h1.emaTrend, "BUY");
+  assert.equal(signal.trendDiagnostics.h1.confirmation, "WAIT");
+});
+
 test("daily candle normalization excludes the forming day and validates OHLC", () => {
   const now = Date.parse("2026-11-30T12:00:00Z");
   const values = [
