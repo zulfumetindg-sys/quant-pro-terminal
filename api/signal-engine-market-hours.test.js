@@ -27,3 +27,21 @@ test("XM gold session observes the earlier Friday close", () => {
   assert.equal(session.isOpen, false);
   assert.equal(session.reason, "XM_GOLD_DAILY_CLOSE");
 });
+
+test("H4 freshness reports the completed candle close time and age", () => {
+  const candle = { time: Date.parse("2026-11-30T12:00:00.000Z") };
+  const now = Date.parse("2026-11-30T16:06:00.000Z");
+  const freshness = __test.checkLatestCompletedH4Freshness([candle], now);
+  assert.equal(freshness.fresh, true);
+  assert.equal(freshness.closedAt, "2026-11-30T16:00:00.000Z");
+  assert.equal(freshness.ageSeconds, 360);
+  assert.equal(freshness.maxAgeSeconds, 14400);
+});
+
+test("H4 freshness fails closed when the last completed candle is over four hours old", () => {
+  const candle = { time: Date.parse("2026-11-30T12:00:00.000Z") };
+  const now = Date.parse("2026-11-30T20:01:00.000Z");
+  const freshness = __test.checkLatestCompletedH4Freshness([candle], now);
+  assert.equal(freshness.fresh, false);
+  assert.equal(freshness.reason, "H4_CANDLES_STALE");
+});
