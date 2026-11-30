@@ -105,6 +105,11 @@ function renderSignal(signal) {
       );
       const emaSide = !valid ? "VERİ YOK" : d.fast > d.slow ? "AL yönlü EMA sıralaması" : d.fast < d.slow ? "SAT yönlü EMA sıralaması" : "NÖTR EMA sıralaması";
       const confirmation = d.confirmation || "WAIT";
+      const freshness = name === "H1" ? signal.timeframeFreshness?.h1 : name === "H4" ? signal.timeframeFreshness?.h4 : null;
+      const closeStamp = d.lastCompletedCandle ? new Date(Date.parse(d.lastCompletedCandle) + (name === "H1" ? 3600000 : name === "H4" ? 14400000 : 86400000)).toLocaleString("tr-TR") : "—";
+      const freshnessLine = freshness && freshness.closedAt
+        ? "Mum kapanışı: " + new Date(freshness.closedAt).toLocaleString("tr-TR") + " · " + Math.floor(freshness.ageSeconds / 60) + " dk önce"
+        : "Son mum başlangıcı: " + (d.lastCompletedCandle ? new Date(d.lastCompletedCandle).toLocaleString("tr-TR") : "—");
       const relation = !valid ? "Kapanış konumu yok"
         : d.close > d.fast && d.close > d.slow ? "Son kapanış iki EMA'nın üzerinde"
         : d.close < d.fast && d.close < d.slow ? "Son kapanış iki EMA'nın altında"
@@ -117,6 +122,7 @@ function renderSignal(signal) {
       return '<div><small>' + name + ' · ' + emaSide + ' · kapanış teyidi: ' + trend(confirmation) + '</small><b>' +
         'EMA' + d.fastPeriod + ': ' + fmt(d.fast) + ' · EMA' + d.slowPeriod + ': ' + fmt(d.slow) +
         '</b><small>Son kapanış: ' + fmt(d.close) + ' · ' + relation + '</small>' +
+        '<small>' + esc(freshnessLine) + (freshness && !freshness.fresh ? ' · ESKİ VERİ' : '') + '</small>' +
         '<small>Canlı referans fiyat: ' + fmt(signal.currentPrice) + ' · ' + liveRelation + '</small></div>';
     };
     html += '<h3>Trendin sayısal kontrolü · son tamamlanmış mum</h3><div class="signal-grid">' +
@@ -301,7 +307,9 @@ async function loadSignal(force = false) {
       throw new Error(payload.message || payload.error || "Altın verisi alınamadı.");
     }
 
-    latestSignal = payload.signal || null;
+    latestSignal = payload.signal
+      ? { ...payload.signal, timeframeFreshness: { h1: payload.h1CandleFreshness || null, h4: payload.h4CandleFreshness || null } }
+      : null;
     latestQuoteTimestamp = payload.quote && payload.quote.status === "ok" ? payload.quote.timestamp : null;
     notifyNewSignal(latestSignal);
     renderSignal(latestSignal);
@@ -310,9 +318,11 @@ async function loadSignal(force = false) {
     updateStats(latestSignal, online);
 
     $("signalMeta").textContent =
-      "Son kontrol: " + (payload.generatedAt || "—") +
+      "Sunucu kontrolü: " + (payload.generatedAt || "—") +
       " · " + (payload.candleCount ?? "—") + " tamamlanmış H1 mum" +
-      " · " + (payload.completedH4Count ?? "—") + " tamamlanmış H4 mum";
+      " · " + (payload.completedH4Count ?? "—") + " tamamlanmış H4 mum" +
+      " · H1 mum yaşı: " + (payload.h1CandleFreshness?.ageSeconds == null ? "—" : Math.floor(payload.h1CandleFreshness.ageSeconds / 60) + " dk") +
+      " · H4 mum yaşı: " + (payload.h4CandleFreshness?.ageSeconds == null ? "—" : Math.floor(payload.h4CandleFreshness.ageSeconds / 60) + " dk");
 
     if (payload.marketSession && payload.marketSession.isOpen === false) {
       $("dataStatus").textContent = "PİYASA KAPALI";
