@@ -67,12 +67,18 @@ function renderSignal(signal) {
       );
       const emaSide = !valid ? "VERİ YOK" : d.fast > d.slow ? "AL yönlü EMA sıralaması" : d.fast < d.slow ? "SAT yönlü EMA sıralaması" : "NÖTR EMA sıralaması";
       const relation = !valid ? "Kapanış konumu yok"
-        : d.close > d.fast && d.close > d.slow ? "Fiyat iki EMA'nın üzerinde"
-        : d.close < d.fast && d.close < d.slow ? "Fiyat iki EMA'nın altında"
-        : "Fiyat EMA'ların arasında";
+        : d.close > d.fast && d.close > d.slow ? "Son kapanış iki EMA'nın üzerinde"
+        : d.close < d.fast && d.close < d.slow ? "Son kapanış iki EMA'nın altında"
+        : "Son kapanış EMA'ların arasında";
+      const livePrice = Number(signal.currentPrice);
+      const liveRelation = !valid || !Number.isFinite(livePrice) ? "Güncel fiyat konumu yok"
+        : livePrice > d.fast && livePrice > d.slow ? "Güncel fiyat iki EMA'nın üzerinde"
+        : livePrice < d.fast && livePrice < d.slow ? "Güncel fiyat iki EMA'nın altında"
+        : "Güncel fiyat EMA'ların arasında";
       return '<div><small>' + name + ' · ' + emaSide + '</small><b>' +
         'EMA' + d.fastPeriod + ': ' + fmt(d.fast) + ' · EMA' + d.slowPeriod + ': ' + fmt(d.slow) +
-        '</b><small>Son kapanış: ' + fmt(d.close) + ' · ' + relation + '</small></div>';
+        '</b><small>Son kapanış: ' + fmt(d.close) + ' · ' + relation + '</small>' +
+        '<small>Canlı referans fiyat: ' + fmt(signal.currentPrice) + ' · ' + liveRelation + '</small></div>';
     };
     html += '<h3>Trendin sayısal kontrolü · son tamamlanmış mum</h3><div class="signal-grid">' +
       row('D1', td.d1) + row('H1', td.h1) + row('H4', td.h4) + '</div>' +
