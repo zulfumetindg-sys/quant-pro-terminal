@@ -1074,7 +1074,7 @@ module.exports = async function handler(req, res) {
       },
       historicalWinProbability: "NOT_A_LIVE_SIGNAL_PROBABILITY",
       executionStatus: "RESEARCH_ONLY_NOT_TRADE_READY",
-      warning: "Bu sonuçlar tarihsel OHLC simülasyonudur. Önceki V9 sonuçlarıyla birebir karşılaştırılmamalıdır; işlem sırası ve dönem sınırı düzeltmeleri nedeniyle yeniden hesaplanmıştır. Gerçek piyasa işlem maliyetleri doğrulanmamıştır.",
+      warning: "Bu sonuçlar tarihsel OHLC simülasyonudur. Önceki V9 sonuçlarıyla birebir karşılaştırılmamalıdır; işlem sırası ve dönem sınırı düzeltmeleri nedeniyle yeniden hesaplanmıştır. Bu testte canlı sistemde zorunlu olan D1 yön filtresi uygulanmamıştır; sonuçlar D1+H1+H4 canlı stratejisinin kazanma oranı olarak yorumlanamaz. Gerçek piyasa işlem maliyetleri doğrulanmamıştır.",
       generatedAt: new Date().toISOString()
     });
 
