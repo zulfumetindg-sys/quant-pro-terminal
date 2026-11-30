@@ -1759,7 +1759,7 @@ test("H1/H4 mixed EMA order and close position blocks live signal before D1 alig
   );
   const signal = live.createSignal(mixed, live.aggregateH4(mixed), mixed[mixed.length - 1].close);
   assert.equal(signal.status, "WAIT");
-  assert.ok(["H1_H4_NOT_ALIGNED", "D1_DIRECTION_NOT_CONFIRMED"].includes(signal.reason));
+  assert.equal(signal.reason, "H1_H4_NOT_ALIGNED");
   assert.equal(signal.trendDiagnostics.h1.emaTrend, "BUY");
   assert.equal(signal.trendDiagnostics.h1.confirmation, "WAIT");
 });
@@ -1788,15 +1788,15 @@ test("daily direction requires EMA20/50 crossover and completed close beyond bot
   assert.equal(live.analyzeDailyTrend(mixed).confirmation, "WAIT");
 });
 
-test("live signal blocks H1/H4 setup when daily direction is not confirmed", () => {
+test("live signal keeps H1/H4 setup when daily direction disagrees because D1 is diagnostic only", () => {
   const base = Date.UTC(2026, 0, 5);
   const h1 = Array.from({ length: 500 }, (_, i) => candle(base + i * 3600000, 2000 + i * 0.25, 0.8));
   const d1Base = Date.UTC(2025, 0, 1);
   const d1 = Array.from({ length: 120 }, (_, i) => candle(d1Base + i * 86400000, 5000 - i * 5, 2));
   const signal = live.createSignal(h1, live.aggregateH4(h1), h1[h1.length - 1].close, d1);
-  assert.equal(signal.status, "WAIT");
-  assert.equal(signal.reason, "D1_DIRECTION_NOT_CONFIRMED");
+  assert.equal(signal.status, "BUY");
   assert.equal(signal.dailyConfirmation, "SELL");
+  assert.equal(signal.dailyRole, "AUXILIARY_DIAGNOSTIC_ONLY_NOT_A_SIGNAL_FILTER");
 });
 
 
