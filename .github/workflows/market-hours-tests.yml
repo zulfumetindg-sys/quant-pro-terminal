@@ -1,0 +1,25 @@
+name: QUANT PRO market-hours guard tests
+
+on:
+  push:
+    branches:
+      - preview-push-alerts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  market-hours-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Syntax checks
+        run: |
+          node --check api/signal-engine.js
+          node --check app.js
+      - name: XM gold session regression tests
+        run: node --test api/signal-engine-market-hours.test.js
