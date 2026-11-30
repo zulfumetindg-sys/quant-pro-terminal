@@ -325,11 +325,6 @@ function createSignal(candles, h4Candles, currentPrice) {
   const base = {
     volatilityShock,
     executionStatus: "RESEARCH_ONLY_NOT_TRADE_READY",
-    maxRiskPercent: 2,
-    accountCurrency: "EUR",
-    accountBalanceScenariosEUR: [160, 300, 500],
-    riskBudgetScenariosEUR: [3.2, 6, 10],
-    riskSizingStatus: "PLANNING_ONLY_BROKER_SPEC_AND_COSTS_UNVERIFIED",
     historicalWinProbability: "UNAVAILABLE",
     backtestStatus: "NOT_INDEPENDENTLY_VALIDATED",
     timeframe: "H1 + COMPLETED H4",
@@ -337,7 +332,14 @@ function createSignal(candles, h4Candles, currentPrice) {
     liveQuoteStatus: Number.isFinite(currentPrice)
       ? "OK"
       : "UNAVAILABLE",
-    maxEntryDistancePercent: MAX_ENTRY_DISTANCE_PERCENT
+    maxEntryDistancePercent: MAX_ENTRY_DISTANCE_PERCENT,
+    h1Trend: h1.trend,
+    h4Trend: h4.trend,
+    trendDiagnostics: {
+      basis: "LAST_COMPLETED_CANDLE_EMA_FAST_SLOW",
+      h1: { fastPeriod: 20, slowPeriod: 50, fast: h1.fast ?? null, slow: h1.slow ?? null, close: h1.price ?? null, lastCompletedCandle: h1.lastCompletedCandle ?? null },
+      h4: { fastPeriod: 8, slowPeriod: 20, fast: h4.fast ?? null, slow: h4.slow ?? null, close: h4.price ?? null, lastCompletedCandle: h4.lastCompletedCandle ?? null }
+    }
   };
 
   if (!Number.isFinite(currentPrice) || currentPrice <= 0) {
@@ -373,12 +375,16 @@ function createSignal(candles, h4Candles, currentPrice) {
       ...entryFields,
       status: "WAIT",
       reason: "H1_H4_NOT_ALIGNED",
+      blockReasons: ["H1_H4_NOT_ALIGNED"],
       h1Trend: h1.trend,
       h4Trend: h4.trend
     };
   }
 
   const histogram = calculateMACDHistogram(candles);
+  const blockReasons = [];
+  if (histogram === null || (h1.trend === "BUY" && histogram <= 0) || (h1.trend === "SELL" && histogram >= 0)) blockReasons.push("MACD_HISTOGRAM_NOT_CONFIRMED");
+  if (distance > MAX_ENTRY_DISTANCE_PERCENT) blockReasons.push("ENTRY_TOO_FAR_FROM_PRICE");
 
   if (
     histogram === null ||
@@ -390,6 +396,7 @@ function createSignal(candles, h4Candles, currentPrice) {
       ...entryFields,
       status: "WAIT",
       reason: "MACD_HISTOGRAM_NOT_CONFIRMED",
+      blockReasons,
       h1Trend: h1.trend,
       h4Trend: h4.trend,
       macdHistogram: histogram
@@ -402,6 +409,7 @@ function createSignal(candles, h4Candles, currentPrice) {
       ...entryFields,
       status: "WAIT",
       reason: "ENTRY_TOO_FAR_FROM_PRICE",
+      blockReasons,
       h1Trend: h1.trend,
       h4Trend: h4.trend,
       macdHistogram: Number(histogram.toFixed(5))
