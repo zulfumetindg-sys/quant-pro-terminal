@@ -91,7 +91,7 @@ function renderSignal(signal) {
   const reasonLabels = {
     XM_MARKET_CLOSED: "XM altın piyasası kapalı. AL/SAT sinyali ve bildirimler engellendi.",
     D1_DIRECTION_NOT_CONFIRMED: "D1, H1 ve H4 kapanış teyitleri aynı yönü desteklemiyor. Tüm zaman dilimleri aynı yönü göstermeden sinyal verilmez.",
-    H1_H4_NOT_ALIGNED: "H1 ve H4 yön teyidi aynı değil. EMA sıralaması ve son kapanış birlikte onaylanmadan sinyal verilmez.",
+    H1_H4_NOT_ALIGNED: (() => { const h1 = signal.trendDiagnostics?.h1?.confirmation || signal.h1Trend; const h4 = signal.trendDiagnostics?.h4?.confirmation || signal.h4Trend; if (h1 === "WAIT" && h4 === "WAIT") return "H1 ve H4 zaman dilimlerinde geçerli yön teyidi yok. EMA sıralaması ile tamamlanmış mum kapanışı aynı yönü doğrulamıyor."; if (h1 === "WAIT" || h4 === "WAIT") return "H1 veya H4 zaman dilimlerinden birinde kapanış teyidi eksik. İki zaman dilimi de aynı yönü doğrulamadan sinyal verilmez."; return "H1 ve H4 yön teyitleri aynı değil. İki zaman dilimi aynı yönü doğrulamadan sinyal verilmez."; })(),
     MACD_HISTOGRAM_NOT_CONFIRMED: "MACD histogramı seçilen yönü doğrulamıyor.",
     ENTRY_TOO_FAR_FROM_PRICE: "Fiyat, son tamamlanmış H1 kapanışına göre izin verilen mesafe sınırının dışında.",
     LIVE_QUOTE_UNAVAILABLE: "Güncel fiyat doğrulanamadı; sinyal üretilmedi.",
@@ -299,7 +299,7 @@ function loadFreeAnalysis() {
   const reasonText = {
     LIVE_QUOTE_UNAVAILABLE: "Canlı fiyat doğrulanamadı. Güvenilir fiyat olmadan sinyal üretilemez.",
     INSUFFICIENT_H1_H4_DATA: "Tamamlanmış H1/H4 mum sayısı yetersiz.",
-    H1_H4_NOT_ALIGNED: "H1 ve H4 EMA kesişim yönleri aynı değil. Zaman dilimleri uyuşmadığı için işlem açılmıyor.",
+    H1_H4_NOT_ALIGNED: "H1 ve H4 zaman dilimlerinde ortak, tamamlanmış mumlarla doğrulanmış bir yön yok. EMA sıralaması ile son kapanış aynı yönü göstermeden işlem açılmıyor.",
     D1_DIRECTION_NOT_CONFIRMED: "D1 günlük teyidi ile H1/H4 EMA kesişim yönü uyuşmuyor. Yönler aynı hizaya gelmeden işlem açılmıyor.",
     MACD_HISTOGRAM_NOT_CONFIRMED: "MACD histogramı seçilen yönü doğrulamıyor.",
     ENTRY_TOO_FAR_FROM_PRICE: "Güncel fiyat, son tamamlanmış H1 kapanışından izin verilen %0,10 sınırından fazla uzaklaştı. Fiyat kovalanmadı; yeni H1 koşulu bekleniyor.",
