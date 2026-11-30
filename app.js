@@ -37,7 +37,7 @@ function renderSignal(signal) {
 
   let html = '<div class="signal-top"><span class="signal-side ' +
     (side === "BUY" ? "buy" : side === "SELL" ? "sell" : "wait") +
-    '">' + label + '</span><span class="signal-muted">XAUUSD · H1 + tamamlanmış H4</span></div>';
+    '">' + label + '</span><span class="signal-muted">XAUUSD · D1 + H1 + tamamlanmış H4</span></div>';
 
   html += '<div class="signal-grid">' +
     '<div><small>Twelve Data son 1 dk mum kapanışı</small><b>' + fmt(signal.currentPrice) + '</b></div>' +
@@ -47,7 +47,7 @@ function renderSignal(signal) {
     '<div><small>Brüt risk / getiri (maliyet öncesi)</small><b>' + esc(signal.riskReward || "—") + '</b></div>' +
     '<div><small>Son tamamlanmış H1 kapanışına mesafe</small><b>' + (signal.entryDistancePercent == null ? "—" : esc(signal.entryDistancePercent) + "%") + '</b></div>' +
     '<div><small>Geçmiş kazanma oranı</small><b>' + esc(signal.historicalWinProbability || "UNAVAILABLE") + '</b></div>' +
-    '<div><small>H1 / H4 trendi</small><b>' + trend(signal.h1Trend) + ' / ' + trend(signal.h4Trend) + '</b></div>' +
+    '<div><small>D1 / H1 / H4 yönü</small><b>' + trend(signal.dailyTrend) + ' / ' + trend(signal.h1Trend) + ' / ' + trend(signal.h4Trend) + '</b></div>' +
     '<div><small>Son H1 volatilite / önceki 14 H1 ortalaması</small><b>' +
       (signal.volatilityShock && signal.volatilityShock.available ? Number(signal.volatilityShock.ratio).toFixed(2) + 'x' : 'VERİ YOK') +
     '</b></div>' +
@@ -64,7 +64,9 @@ function renderSignal(signal) {
         fmt(d.fast) + ' / ' + fmt(d.slow) + '</b><small>Son kapanış: ' + fmt(d.close) + ' · ' + relation + '</small></div>';
     };
     html += '<h3>Trendin sayısal kontrolü · son tamamlanmış mum</h3><div class="signal-grid">' +
-      row('H1', td.h1) + row('H4', td.h4) + '</div>';
+      row('D1', td.d1) + row('H1', td.h1) + row('H4', td.h4) + '</div>' +
+      '<p class="signal-muted">Günlük yön teyidi: ' + esc(signal.dailyConfirmation || "VERİ YOK") +
+      ' · D1 teyidi yoksa AL/SAT engellenir.</p>';
   }
 
 
