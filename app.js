@@ -20,8 +20,8 @@ function updateStats(signal, dataOnline) {
   const active = signal && (signal.status === "BUY" || signal.status === "SELL");
   $("activeCount").textContent = active ? "1" : "0";
   $("activeDetail").textContent = active ? "Altın için sinyal var" : "Şu an AL / SAT sinyali yok";
-  $("dataStatus").textContent = dataOnline ? "DOĞRULANDI" : "DOĞRULANMADI";
-  $("dataDetail").textContent = dataOnline ? "Son 1 dakikalık mum zaman damgası kontrol edildi" : "Fiyat verisinin güncelliği doğrulanamadı";
+  $("dataStatus").textContent = dataOnline ? "ZAMAN DAMGASI KONTROL EDİLDİ" : "GÜNCELLİK DOĞRULANAMADI";
+  $("dataDetail").textContent = dataOnline ? "Bu kontrol yalnızca mum zaman damgasının yaşını doğrular; bid/ask ve işlem fiyatını doğrulamaz." : "Fiyat verisinin güncelliği doğrulanamadı";
 }
 
 function renderSignal(signal) {
