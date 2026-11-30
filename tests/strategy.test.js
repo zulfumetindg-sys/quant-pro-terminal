@@ -1751,7 +1751,7 @@ test("H1/H4 mixed EMA order and close position blocks live signal before D1 alig
     candle(base + i * 3600000, 2000 + i * 0.25, 0.8)
   );
   const mixed = rising.map((item, i) => i === rising.length - 1
-    ? { ...item, close: item.close - 500, high: item.high }
+    ? { ...item, close: item.close - 10, low: item.close - 10.5 }
     : item
   );
   const signal = live.createSignal(mixed, live.aggregateH4(mixed), mixed[mixed.length - 1].close);
