@@ -1829,15 +1829,15 @@ test("published signal panel shows only H1/H4 as decision confirmations and labe
 test("HTML and service-worker asset versions are cache-busted together", () => {
   for (const file of ["index.html", "public/index.html"]) {
     const html = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
-    assert.match(html, /v=0\.8\.34/);
-    assert.match(html, /QUANT PRO · v0\.8\.34/);
-    assert.match(html, /app\.js\?v=0\.8\.34/);
+    assert.match(html, /v=0\.8\.35/);
+    assert.match(html, /QUANT PRO · v0\.8\.35/);
+    assert.match(html, /app\.js\?v=0\.8\.35/);
   }
   for (const file of ["sw.js", "public/sw.js"]) {
     const worker = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
-    assert.match(worker, /quant-pro-v0-8-34/);
-    assert.match(worker, /app\.js\?v=0\.8\.34/);
-    assert.match(worker, /styles\.css\?v=0\.8\.34/);
+    assert.match(worker, /quant-pro-v0-8-35/);
+    assert.match(worker, /app\.js\?v=0\.8\.35/);
+    assert.match(worker, /styles\.css\?v=0\.8\.35/);
     assert.match(worker, /startsWith\("quant-pro-"\)/);
   }
 });
@@ -1917,8 +1917,8 @@ test("root and published entry points and service workers remain synchronized", 
   const publicSw = fs.readFileSync(path.join(__dirname, "..", "public", "sw.js"), "utf8");
   assert.equal(rootHtml, publicHtml);
   assert.equal(rootSw, publicSw);
-  assert.match(publicHtml, /v0\.8\.34/);
+  assert.match(publicHtml, /v0\.8\.35/);
   assert.match(publicHtml, /MOBILE ALERTS/);
   assert.match(publicHtml, /Tekrarlı veri isteklerini sınırlamak için bu cihazda yenilemeler/);
-  assert.match(publicSw, /quant-pro-v0-8-34/);
+  assert.match(publicSw, /quant-pro-v0-8-35/);
 });
