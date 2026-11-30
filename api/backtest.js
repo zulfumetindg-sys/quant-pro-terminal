@@ -979,7 +979,7 @@ module.exports = async function handler(req, res) {
         mode: "OUT_OF_SAMPLE_FORWARD_TEST",
         symbol: SYMBOL,
         provider: "Twelve Data",
-        timeframe: "H1 + COMPLETED H4",
+        timeframe: "H1 + COMPLETED H4 (D1 FILTER NOT INCLUDED)",
         startTime: new Date(FORWARD_START).toISOString(),
         firstForwardCandle: forwardCandles.length
           ? new Date(forwardCandles[0].time).toISOString()
@@ -995,6 +995,9 @@ module.exports = async function handler(req, res) {
         strategy: {
           h1: "EMA20 / EMA50",
           h4: "EMA8 / EMA20",
+          h1H4Confirmation: "EMA_ORDER_AND_COMPLETED_CLOSE_BEYOND_BOTH",
+          d1Filter: "NOT_INCLUDED_IN_THIS_TEST",
+          strategyParity: "H1_H4_ONLY_NOT_EQUIVALENT_TO_LIVE_D1_H1_H4",
           macd: "12/26/9 HISTOGRAM DIRECTION",
           stopLoss: "ATR14 x 1.5",
           takeProfit: "2.0R",
@@ -1005,7 +1008,7 @@ module.exports = async function handler(req, res) {
         results,
         persistence: "NOT_STORED_PERMANENTLY",
         executionStatus: "RESEARCH_ONLY_NOT_TRADE_READY",
-        warning: "İleri test, Twelve Data'nın sunduğu son 5000 mum üzerinden yeniden hesaplanır. Kalıcı veri tabanı olmadığı için sağlayıcının geçmiş mum sınırı aşılırsa eski test verileri kaybolabilir. Gerçek piyasa spread ve komisyonu doğrulanmamıştır.",
+        warning: "İleri test, Twelve Data'nın sunduğu son 5000 mum üzerinden yeniden hesaplanır. Kalıcı veri tabanı olmadığı için sağlayıcının geçmiş mum sınırı aşılırsa eski test verileri kaybolabilir. Bu testte canlı sistemde zorunlu olan D1 yön filtresi uygulanmamıştır; sonuçlar D1+H1+H4 canlı stratejisinin kazanma oranı olarak yorumlanamaz. Gerçek piyasa spread ve komisyonu doğrulanmamıştır.",
         generatedAt: new Date().toISOString()
       });
     }
@@ -1026,12 +1029,12 @@ module.exports = async function handler(req, res) {
 
     return res.status(200).json({
       ok: true,
-      engine: "QUANT PRO XAUUSD BACKTEST V10",
+      engine: "QUANT PRO XAUUSD BACKTEST V11",
       mode: "SIGNALS_ONLY",
       market: "XAUUSD",
       symbol: SYMBOL,
       provider: "Twelve Data",
-      timeframe: "H1 + COMPLETED H4",
+      timeframe: "H1 + COMPLETED H4 (D1 FILTER NOT INCLUDED)",
       candleCount: candles.length,
       h4CandleCount: h4.length,
       firstCandle: new Date(candles[0].time).toISOString(),
@@ -1039,6 +1042,9 @@ module.exports = async function handler(req, res) {
       strategy: {
         h1: "EMA20 / EMA50",
         h4: "EMA8 / EMA20",
+        h1H4Confirmation: "EMA_ORDER_AND_COMPLETED_CLOSE_BEYOND_BOTH",
+        d1Filter: "NOT_INCLUDED_IN_THIS_TEST",
+        strategyParity: "H1_H4_ONLY_NOT_EQUIVALENT_TO_LIVE_D1_H1_H4",
         macd: "12/26/9 HISTOGRAM DIRECTION",
         adxFilter: false,
         stopLoss: "ATR14 x 1.5",
