@@ -53,9 +53,25 @@ function renderSignal(signal) {
     '</b></div>' +
     '</div>' +
     '<p class="signal-muted">Volatilite ölçümü yalnızca tanısaldır; doğrulanmış eşik bulunmadığı için tek başına AL/SAT kararını engellemez.</p>';
+  const td = signal.trendDiagnostics;
+  if (td) {
+    const row = (name, d) => {
+      if (!d) return '';
+      const relation = Number.isFinite(Number(d.close)) && Number.isFinite(Number(d.fast)) && Number.isFinite(Number(d.slow))
+        ? 'Kapanış ' + (d.close > d.fast && d.close > d.slow ? 'iki EMA üzerinde' : d.close < d.fast && d.close < d.slow ? 'iki EMA altında' : 'EMA aralığında/karışık')
+        : 'Kapanış konumu yok';
+      return '<div><small>' + name + ' EMA' + d.fastPeriod + ' / EMA' + d.slowPeriod + '</small><b>' +
+        fmt(d.fast) + ' / ' + fmt(d.slow) + '</b><small>Son kapanış: ' + fmt(d.close) + ' · ' + relation + '</small></div>';
+    };
+    html += '<h3>Trendin sayısal kontrolü · son tamamlanmış mum</h3><div class="signal-grid">' +
+      row('H1', td.h1) + row('H4', td.h4) + '</div>';
+  }
+
 
   const reasonLabel = signal.reason === "XM_MARKET_CLOSED" ? "XM altın piyasası kapalı. AL/SAT sinyali ve bildirimler engellendi." : (signal.reason || signal.entryModelWarning || "Sinyal koşulları kontrol edildi.");
-  html += '<p class="signal-muted">' + esc(reasonLabel) + '</p>' +
+  const blockers = Array.isArray(signal.blockReasons) ? signal.blockReasons : (signal.reason ? [signal.reason] : []);
+  html += '<p class="signal-muted">Karar açıklaması: ' + esc(reasonLabel) + '</p>' +
+    (blockers.length > 1 ? '<p class="signal-muted">Aynı anda geçersiz kalan tüm koşullar: ' + blockers.map(esc).join(' · ') + '</p>' : '') +
     '<p class="risk-note">RESEARCH_ONLY_NOT_TRADE_READY · Bu sistem emir göndermez. Bağımsız ileri test tamamlanmadığı için kazanma olasılığı üretilmez.</p>';
   html += '<p class="risk-note">H4 mumları UTC 00:00 / 04:00 / 08:00 / 12:00 / 16:00 / 20:00 sınırlarında oluşturulur. XM MT5 sunucu saatiyle H4 hizalaması doğrulanmadı; XM grafiğiyle aynı H4 trendi varsayma.</p>' +
     '<p class="risk-note">Geri testte giriş mesafesi sonraki H1 açılışıyla yaklaşık modellenir; canlı panelde son 1 dakikalık mum kapanışı kullanılır. Bu nedenle canlı ve tarihsel giriş koşulları birebir aynı değildir.</p>';
