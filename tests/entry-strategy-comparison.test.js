@@ -29,7 +29,7 @@ test("BID OHLC cost model charges full spread on BUY entry and SELL exit only",(
   assert.equal(sell.exitSpreadUSD,0.5);
 });
 
-test("metrics reports empty samples honestly",()=>{
+test("block bootstrap is deterministic and reports a confidence interval",()=>{\n  const trades=Array.from({length:50},(_,i)=>({netR:i%2===0?1:-0.5}));\n  const {blockBootstrapExpectancyCI}=require("../scripts/run-entry-strategy-comparison");\n  assert.deepEqual(blockBootstrapExpectancyCI(trades),blockBootstrapExpectancyCI(trades));\n  assert.equal(blockBootstrapExpectancyCI([]).lower95,null);\n});\n\ntest("metrics reports empty samples honestly",()=>{
   const result=metrics([]);
   assert.equal(result.trades,0);
   assert.equal(result.winRatePercent,null);
