@@ -16,21 +16,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Install downloader
-        run: |
-          python -m pip install --upgrade pip
-          pip install dukascopy-python pandas
-          curl --fail --location https://raw.githubusercontent.com/aymanfouda/dukascopy-data-downloader/main/dukascopy_downloader.py --output dukascopy_downloader.py
+      - name: Install Dukascopy downloader
+        run: pip install dukascopy-downloader
       - name: Download six instruments
         run: |
           mkdir -p data
-          python dukascopy_downloader.py --symbols EURUSD USDJPY NAS100 GER40 XAGUSD WTI --timeframe h1 --start 2021-01-01 --end 2026-01-01
-          find data -maxdepth 2 -type f -print
-          for s in EURUSD USDJPY NAS100 GER40 XAGUSD WTI; do
-            f=$(find data -type f -iname "${s}_h1_*.csv" | head -n 1)
-            test -n "$f"
-            cp "$f" "data/${s}_h1.csv"
-          done
+          duka download EURUSD USDJPY XAGUSD USATECHIDXUSD DEUIDXEUR LIGHTCMDUSD --tf h1 --from 2022 --to 2025 --data-dir data --rate 8
+          duka export EURUSD --tf h1 --from 2022 --to 2025 --data-dir data -o data/EURUSD_h1.csv
+          duka export USDJPY --tf h1 --from 2022 --to 2025 --data-dir data -o data/USDJPY_h1.csv
+          duka export XAGUSD --tf h1 --from 2022 --to 2025 --data-dir data -o data/XAGUSD_h1.csv
+          duka export USATECHIDXUSD --tf h1 --from 2022 --to 2025 --data-dir data -o data/NAS100_h1.csv
+          duka export DEUIDXEUR --tf h1 --from 2022 --to 2025 --data-dir data -o data/GER40_h1.csv
+          duka export LIGHTCMDUSD --tf h1 --from 2022 --to 2025 --data-dir data -o data/WTI_h1.csv
+          ls -lh data/*_h1.csv
       - name: Run multi-asset backtest
         run: node scripts/run-multi-asset-comparison.js data reports/multi-asset-comparison.json
       - name: Upload results
