@@ -1,6 +1,11 @@
 name: QUANT PRO Dukascopy XAUUSD bid ask validation
 
 on:
+  push:
+    branches:
+      - research/strategy-comparison-v1
+    paths:
+      - .github/workflows/dukascopy-xauusd-validation.yml
   workflow_dispatch:
     inputs:
       date_from:
