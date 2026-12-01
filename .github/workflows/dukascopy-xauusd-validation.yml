@@ -59,7 +59,7 @@ jobs:
         run: |
           tradedesk-md-export --source dukascopy --symbols XAUUSD \
             --from 2026-01-05 --to 2026-01-05 \
-            --cache-dir /tmp/dukascopy-probe --price-divisor 1000 \
+            --cache-dir /tmp/dukascopy-probe --price-divisor 100 \
             --probe --probe-ticks 3 --workers 1 --connect-timeout 15 \
             --read-timeout 90 --retries 3
       - name: Download direct Dukascopy XAUUSD tick data and export paired H1 bid ask
@@ -68,7 +68,7 @@ jobs:
           tradedesk-md-export --source dukascopy --symbols XAUUSD \
             --from "$DATE_FROM" --to "$DATE_TO" --resample 1H \
             --out /tmp/dukascopy --cache-dir /tmp/dukascopy-cache \
-            --price-divisor 1000 --workers 1 --connect-timeout 15 \
+            --price-divisor 100 --workers 1 --connect-timeout 15 \
             --read-timeout 90 --retries 5
       - name: Run paired bid ask research backtest
         env:
