@@ -21,8 +21,8 @@ jobs:
       - name: Download six instruments
         run: |
           mkdir -p data
-          duka download EURUSD USDJPY XAGUSD USATECHIDXUSD DEUIDXEUR LIGHTCMDUSD --tf h1 --from 2020 --to 2025 --data-dir data --rate 8
-          duka export EURUSD --tf h1 --from 2020 --to 2025 --data-dir data -o data/EURUSD_h1.csv
+          duka download XAUUSD EURUSD USDJPY XAGUSD USATECHIDXUSD DEUIDXEUR LIGHTCMDUSD --tf h1 --from 2020 --to 2025 --data-dir data --rate 8
+          duka export XAUUSD --tf h1 --from 2020 --to 2025 --data-dir data -o data/XAUUSD_h1.csv\n          duka export EURUSD --tf h1 --from 2020 --to 2025 --data-dir data -o data/EURUSD_h1.csv
           duka export USDJPY --tf h1 --from 2020 --to 2025 --data-dir data -o data/USDJPY_h1.csv
           duka export XAGUSD --tf h1 --from 2020 --to 2025 --data-dir data -o data/XAGUSD_h1.csv
           duka export USATECHIDXUSD --tf h1 --from 2020 --to 2025 --data-dir data -o data/NAS100_h1.csv
