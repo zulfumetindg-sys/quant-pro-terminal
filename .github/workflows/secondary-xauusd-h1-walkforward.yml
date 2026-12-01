@@ -1,0 +1,50 @@
+name: Secondary XAUUSD H1 independent feed walk-forward
+
+on:
+  push:
+    branches:
+      - research/strategy-comparison-v1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secondary-feed-walkforward:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Download independently published XAUUSD H1 dataset
+        run: |
+          mkdir -p data/secondary
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://raw.githubusercontent.com/sepaulresearch/market-datasets/main/data/xauusd/xauusd_raw_spread_h1.csv \
+            --output data/secondary/xauusd_raw_spread_h1.csv
+          echo "50e80d0cc3639cfb2e7170d887d8529d39bfadb15f0c86b7c03441748a29ac1c  data/secondary/xauusd_raw_spread_h1.csv" | sha256sum --check
+      - name: Convert and audit source feed
+        run: node scripts/convert-secondary-xauusd-h1.js data/secondary/xauusd_raw_spread_h1.csv reports/secondary-xauusd-h1-conversion.json
+      - name: Run deterministic regression suite
+        run: npm install --ignore-scripts --no-audit --no-fund && npm test
+      - name: Run fixed-rule multi-year walk-forward
+        env:
+          QUANT_PRO_FALLBACK_SPREAD_USD: "0.50"
+          QUANT_PRO_SOURCE_LABEL: "Sepaul Research public raw-spread OTC/CFD XAUUSD H1 dataset; SHA256 verified"
+          QUANT_PRO_EXECUTION_MODEL: "NEXT_H1_OPEN_PROXY; BID_OHLC; OBSERVED_SPREAD_FLOORED_AT_0.50_USD; ZERO_SPREAD_TREATED_AS_UNAVAILABLE; FALLBACK_SPREAD_SCALED_AT_1X_1.5X_2X; SLIPPAGE_PER_SIDE_STRESSED"
+          QUANT_PRO_SPREAD_SOURCE: "Source spread field in 0.001 USD points; positive values floored to 0.50 USD; zero treated as unavailable; source feed is not XM"
+          QUANT_PRO_ATTRIBUTION: "Sepaul Research; CC BY 4.0; modified by QUANT PRO converter"
+        run: node scripts/run-evtradelabs-walkforward.js /tmp/XAUUSD_secondary_h1.csv reports/secondary-xauusd-h1-walkforward.json
+      - name: Publish research artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: secondary-xauusd-h1-walkforward
+          path: |
+            reports/secondary-xauusd-h1-conversion.json
+            reports/secondary-xauusd-h1-walkforward.json
+          if-no-files-found: error
+          retention-days: 30
