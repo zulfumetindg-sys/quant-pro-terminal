@@ -719,6 +719,19 @@ test("completed historical period may close a still-open trade at its final cand
   assert.ok(result.metrics.tradeCount >= 1);
 });
 
+test("live signal blocks an otherwise aligned setup after an extreme H1 range shock", () => {
+  const base = Date.UTC(2026, 0, 5, 0, 0, 0);
+  const data = Array.from({ length: 100 }, (_, i) =>
+    candle(base + i * 3600000, 2300 + i * 0.2, 1)
+  );
+  const last = data.length - 1;
+  data[last] = { ...data[last], high: data[last].high + 40 };
+  const signal = live.createSignal(data, live.aggregateH4(data), data[last].close);
+  assert.equal(signal.status, "WAIT");
+  assert.equal(signal.reason, "EXTREME_VOLATILITY_SHOCK");
+  assert.equal(signal.volatilityShock.blocking, true);
+});
+
 test("WAIT responses retain volatility shock diagnostics", () => {
   const base = Date.UTC(2026, 0, 5, 0, 0, 0);
   const data = Array.from({ length: 80 }, (_, i) =>
