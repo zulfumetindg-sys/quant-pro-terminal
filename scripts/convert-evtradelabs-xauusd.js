@@ -52,6 +52,7 @@ function convertRows(rows) {
     }
     output.push({
       time: Math.trunc(ts),
+      spreadUSD: ask.every(x => x !== null) && ask[0] >= bid[0] ? Number((ask[0] - bid[0]).toFixed(5)) : null,
       datetime: new Date(Math.trunc(ts) * 1000).toISOString().replace(".000Z", "Z"),
       open, high, low, close
     });
@@ -99,9 +100,9 @@ function run(inputDir, outputFile) {
   const converted = convertRows(allRows);
   if (converted.candles.length < 500) throw new Error("INSUFFICIENT_VALID_H1_CANDLES");
 
-  const lines = ["datetime,open,high,low,close"];
+  const lines = ["datetime,open,high,low,close,spreadUSD"];
   for (const c of converted.candles) {
-    lines.push([c.datetime, c.open, c.high, c.low, c.close].map(csvEscape).join(","));
+    lines.push([c.datetime, c.open, c.high, c.low, c.close, c.spreadUSD ?? ""].map(csvEscape).join(","));
   }
   fs.mkdirSync(path.dirname(path.resolve(outputFile)), { recursive: true });
   fs.writeFileSync(outputFile, lines.join("\n") + "\n", "utf8");
@@ -115,6 +116,7 @@ function run(inputDir, outputFile) {
     firstCandle: converted.candles[0].datetime,
     lastCandle: converted.candles[converted.candles.length - 1].datetime,
     bidAskMidRows: converted.bidAskRows,
+    spreadColumn: "OPEN_BID_ASK_SPREAD_USD; NULL_WHEN_ASK_UNAVAILABLE",
     bidOnlyRows: converted.bidOnlyRows,
     invalidRows: converted.invalidRows,
     duplicateRows: converted.duplicateRows,
