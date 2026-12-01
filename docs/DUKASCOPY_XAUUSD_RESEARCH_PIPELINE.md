@@ -18,7 +18,7 @@ This is a better execution proxy than a single mid/close series with a constant 
 
 The standard `dukascopy-node` H1 candle endpoint began returning HTTP 403 in late 2026. The validation workflow therefore uses the separate public tick-data endpoint through `tradedesk-marketdata`, which downloads hourly `.bi5` files from `datafeed.dukascopy.com`, decodes bid and ask ticks, and exports paired H1 candles. This is a different route from the JETTA candle API. The downloader is an independent open-source tool; it is not affiliated with Dukascopy.
 
-The manual workflow first probes the tick price format, then downloads the requested range with one worker, a 90-second read timeout and retries. It uses a 1,000 price divisor for XAUUSD int32 ticks. The CSV parser rejects malformed candles, mismatched bid/ask timestamps, crossed open/close spreads and long data gaps.
+The manual workflow first probes the tick price format, then downloads the requested range with one worker, a 90-second read timeout and retries. It uses a 100 price divisor for XAUUSD int32 ticks. The CSV parser rejects malformed candles, mismatched bid/ask timestamps, crossed open/close spreads and long data gaps.
 
 For a local run, install Node.js 20+ and Python 3.11+, then:
 
@@ -27,7 +27,7 @@ python -m pip install tradedesk-marketdata
 tradedesk-md-export --source dukascopy --symbols XAUUSD \
   --from 2026-01-05 --to 2026-12-01 --resample 1H \
   --out ./data/dukascopy --cache-dir ./cache/dukascopy \
-  --price-divisor 1000 --workers 1 --connect-timeout 15 \
+  --price-divisor 100 --workers 1 --connect-timeout 15 \
   --read-timeout 90 --retries 5
 ```
 
@@ -35,7 +35,7 @@ The generated files are normally named `XAUUSD_1H_bid.csv` and `XAUUSD_1H_ask.cs
 
 ## Run the research backtest
 
-A one-click GitHub Actions workflow is also available on the research branch: open **Actions → QUANT PRO Dukascopy XAUUSD bid ask validation → Run workflow**. Choose the UTC date range and slippage scenarios. It downloads the paired H1 bid/ask files, runs the same local script, and stores both the raw CSV files and JSON report as a 30-day artifact. The workflow is manual only; it does not run on every push.
+Two GitHub Actions workflows are available on the research branch. The direct-tick workflow probes the feed and price scale, downloads ticks, exports paired H1 bid/ask files, runs the same local script, and stores the JSON report as a 30-day artifact. A separate H1 candle workflow can be run manually from **Actions → QUANT PRO Dukascopy XAUUSD H1 bid ask validation**; it stores raw CSV files and the JSON report. Choose the UTC date range and slippage scenarios. The direct-tick workflow is triggered by changes to its workflow file; the H1 workflow is manual or triggered by changes to its own workflow file.
 
 
 ```bash
