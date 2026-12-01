@@ -4,7 +4,7 @@ const assert=require("node:assert/strict");
 const {strategySignal,STRATEGIES,PERIODS,metrics,calculateTradeBid}=require("../scripts/run-entry-strategy-comparison");
 
 test("comparison uses a fixed, predeclared candidate set",()=>{
-  assert.deepEqual(STRATEGIES,["BASELINE_EMA_MACD","PULLBACK_RECLAIM_EMA20","BREAKOUT_20_H1","ASIA_RANGE_BREAKOUT","RSI2_RECLAIM_H4_TREND","EMA20_WICK_RECLAIM_H4"]);
+  assert.deepEqual(STRATEGIES,["BASELINE_EMA_MACD","PULLBACK_RECLAIM_EMA20","BREAKOUT_20_H1","ASIA_RANGE_BREAKOUT","RSI2_RECLAIM_H4_TREND","EMA20_WICK_RECLAIM_H4","BREAKOUT_RETEST_20_H1"]);
 });
 
 
@@ -26,6 +26,20 @@ test("20-bar breakout excludes the signal candle high from its reference range",
   assert.equal(signal?.side,"BUY");
 });
 
+
+
+test("breakout-retest requires a prior completed breakout and a later reclaim of its level",()=>{
+  const candles=Array.from({length:27},(_,i)=>({time:i*3600000,open:100,high:101,low:99,close:100}));
+  candles[24]={time:24*3600000,open:100,high:103,low:100,close:102};
+  candles[25]={time:25*3600000,open:102,high:103,low:100.5,close:102};
+  candles[26]={time:26*3600000,open:102,high:103,low:101,close:102};
+  const h4=Array.from({length:25},(_,i)=>({time:i*14400000,end:(i+1)*14400000,open:80+i,high:82+i,low:79+i,close:81+i}));
+  const indicators={e20:Array(27).fill(101),e50:Array(27).fill(100),histogram:Array(27).fill(1),atr:Array(27).fill(2)};
+  const signal=strategySignal(candles,h4,indicators,25,24,"BREAKOUT_RETEST_20_H1");
+  assert.equal(signal?.side,"BUY");
+  candles[25].low=102;
+  assert.equal(strategySignal(candles,h4,indicators,25,24,"BREAKOUT_RETEST_20_H1"),null);
+});
 
 test("Asia range breakout uses only the completed 00:00-05:00 UTC range and completed H4 trend",()=>{
   const start=Date.parse("2025-01-02T00:00:00Z");
