@@ -4,7 +4,7 @@ const assert=require("node:assert/strict");
 const {strategySignal,STRATEGIES,metrics,calculateTradeBid}=require("../scripts/run-entry-strategy-comparison");
 
 test("comparison uses a fixed, predeclared candidate set",()=>{
-  assert.deepEqual(STRATEGIES,["BASELINE_EMA_MACD","PULLBACK_RECLAIM_EMA20","BREAKOUT_20_H1"]);
+  assert.deepEqual(STRATEGIES,["BASELINE_EMA_MACD","PULLBACK_RECLAIM_EMA20","BREAKOUT_20_H1","ASIA_RANGE_BREAKOUT"]);
 });
 
 test("20-bar breakout excludes the signal candle high from its reference range",()=>{
@@ -15,6 +15,24 @@ test("20-bar breakout excludes the signal candle high from its reference range",
   const indicators={e20:Array(23).fill(101),e50:Array(23).fill(100),histogram:Array(23).fill(1),atr:Array(23).fill(2)};
   const signal=strategySignal(candles,h4,indicators,21,24,"BREAKOUT_20_H1");
   assert.equal(signal?.side,"BUY");
+});
+
+
+test("Asia range breakout uses only the completed 00:00-05:00 UTC range and completed H4 trend",()=>{
+  const start=Date.parse("2025-01-02T00:00:00Z");
+  const candles=Array.from({length:8},(_,i)=>({
+    time:start+i*3600000,open:100,high:i<6?101:103,low:99,close:i===6?102:100
+  }));
+  candles[7].open=102;
+  const h4=Array.from({length:25},(_,i)=>({
+    time:i*14400000,end:(i+1)*14400000,open:80+i,high:82+i,low:79+i,close:81+i
+  }));
+  const indicators={e20:Array(8).fill(101),e50:Array(8).fill(100),histogram:Array(8).fill(1),atr:Array(8).fill(2)};
+  const signal=strategySignal(candles,h4,indicators,6,24,"ASIA_RANGE_BREAKOUT");
+  assert.equal(signal?.side,"BUY");
+  assert.equal(signal?.asiaRangeHigh,101);
+  candles[3].time+=3600000;
+  assert.equal(strategySignal(candles,h4,indicators,6,24,"ASIA_RANGE_BREAKOUT"),null);
 });
 
 test("BID OHLC cost model charges full spread on BUY entry and SELL exit only",()=>{
