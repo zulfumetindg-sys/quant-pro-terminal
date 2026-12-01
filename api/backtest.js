@@ -265,8 +265,8 @@ function getSignal(candles, h4, indicators, i, h4Index, options = {}) {
   };
 }
 
-function calculateTrade(candles, i, signal, slippage, maxIndex, forceCloseAtEnd) {
-  const halfSpread = SPREAD_USD / 2;
+function calculateTrade(candles, i, signal, slippage, maxIndex, forceCloseAtEnd, spreadUSD = SPREAD_USD) {
+  const halfSpread = spreadUSD / 2;
   const { side, atr } = signal;
 
   // Signal is confirmed at candle i close; execution is modeled at
@@ -574,8 +574,10 @@ function runBacktest(candles, h4, indicators, slippage, period, now = Date.now()
       continue;
     }
 
+    const spreadUSD = Number.isFinite(options.spreadUSD) && options.spreadUSD >= 0
+      ? options.spreadUSD : SPREAD_USD;
     const trade = calculateTrade(
-      candles, i, signal, slippage, lastIndex, periodComplete
+      candles, i, signal, slippage, lastIndex, periodComplete, spreadUSD
     );
 
     if (trade.open) {
