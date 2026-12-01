@@ -23,9 +23,9 @@ test("observed per-candle spread is scaled by the stress multiplier", () => {
   assert.equal(stressed.exitReason, "STOP_LOSS");
 });
 
-test("missing observed spread uses the fixed fallback without scaling it", () => {
+test("missing observed spread fallback is scaled in cost stress scenarios", () => {
   const base = run(1, null);
   const stressed = run(2, null);
   assert.equal(base.entrySpreadUSD, 0.3);
-  assert.equal(stressed.entrySpreadUSD, 0.3);
+  assert.equal(stressed.entrySpreadUSD, 0.6);
 });
