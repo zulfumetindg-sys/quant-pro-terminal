@@ -649,8 +649,7 @@ function hasForwardWarmup(candles, forwardStart) {
   // H4 bars are assembled only from four complete UTC H1 buckets. Around
   // long market holidays, incomplete boundary buckets can widen the H4
   // timestamp gap even when the underlying H1 sequence remains continuous.
-  // H1 continuity remains capped at 72h; allow up to 96h between completed
-  // H4 bars so a normal holiday does not invalidate an otherwise sound warmup.
+  // Allow up to 96h for both H1 and completed H4 gaps to accommodate long holidays.
   const maxH4GapMs = 96 * 3600000;
   if (h4Warmup[h4Warmup.length - 1].end <
       forwardStart - maxGapMs) return false;
