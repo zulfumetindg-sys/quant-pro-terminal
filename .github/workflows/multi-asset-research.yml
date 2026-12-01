@@ -21,14 +21,14 @@ jobs:
       - name: Download six instruments
         run: |
           mkdir -p data
-          duka download EURUSD USDJPY XAGUSD USATECHIDXUSD DEUIDXEUR LIGHTCMDUSD --tf h1 --from 2022 --to 2025 --data-dir data --rate 8
-          duka export EURUSD --tf h1 --from 2022 --to 2025 --data-dir data -o data/EURUSD_h1.csv
-          duka export USDJPY --tf h1 --from 2022 --to 2025 --data-dir data -o data/USDJPY_h1.csv
-          duka export XAGUSD --tf h1 --from 2022 --to 2025 --data-dir data -o data/XAGUSD_h1.csv
-          duka export USATECHIDXUSD --tf h1 --from 2022 --to 2025 --data-dir data -o data/NAS100_h1.csv
-          duka export DEUIDXEUR --tf h1 --from 2022 --to 2025 --data-dir data -o data/GER40_h1.csv
-          duka export LIGHTCMDUSD --tf h1 --from 2022 --to 2025 --data-dir data -o data/WTI_h1.csv
-          ls -lh data/*_h1.csv
+          duka download EURUSD USDJPY XAGUSD USATECHIDXUSD DEUIDXEUR LIGHTCMDUSD --tf h1 --from 2020 --to 2025 --data-dir data --rate 8
+          duka export EURUSD --tf h1 --from 2020 --to 2025 --data-dir data -o data/EURUSD_h1.csv
+          duka export USDJPY --tf h1 --from 2020 --to 2025 --data-dir data -o data/USDJPY_h1.csv
+          duka export XAGUSD --tf h1 --from 2020 --to 2025 --data-dir data -o data/XAGUSD_h1.csv
+          duka export USATECHIDXUSD --tf h1 --from 2020 --to 2025 --data-dir data -o data/NAS100_h1.csv
+          duka export DEUIDXEUR --tf h1 --from 2020 --to 2025 --data-dir data -o data/GER40_h1.csv
+          duka export LIGHTCMDUSD --tf h1 --from 2020 --to 2025 --data-dir data -o data/WTI_h1.csv
+          ls -lh data/*_h1.csv\n      - name: Upload source candles for audit\n        uses: actions/upload-artifact@v4\n        with:\n          name: multi-asset-source-candles\n          path: data/*_h1.csv\n          retention-days: 7
       - name: Run multi-asset backtest
         run: node scripts/run-multi-asset-comparison.js data reports/multi-asset-comparison.json
       - name: Upload results
