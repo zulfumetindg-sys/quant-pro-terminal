@@ -1,6 +1,5 @@
 
 const { measureVolatilityShock } = require("../lib/volatility");
-const { runComparison } = require("../lib/strategy-comparison-engine");
 
 const SYMBOL = "XAU/USD";
 const STOP_ATR = 1.5;
@@ -843,6 +842,7 @@ module.exports = async function handler(req, res) {
     let candles = [];
 
     if (mode === "compare") {
+      const { runComparison } = require("../lib/strategy-comparison-engine");
       const candleMap = new Map();
       for (const period of PERIODS) {
         const start = Date.parse(period.start) - 80 * 86400000;
