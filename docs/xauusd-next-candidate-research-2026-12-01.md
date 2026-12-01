@@ -96,3 +96,22 @@ Important limitations:
 - QUANT PRO's current history request covers only the configured 2026 comparison windows, not the vendor's 2020–2026 full history. This implementation is an initial replication on available windows, not a long-cycle validation.
 - Actual XM MT5 bid/ask, commission, swap, and candle alignment remain unverified.
 - Candidate C remains research-only and cannot generate live AL signals.
+
+
+## Live comparison result — H4 candidate replication (2026-12-01)
+
+The deployed preview endpoint `/api/backtest?mode=compare` was called against Twelve Data. It returned HTTP 200 with 7,992 H1 candles (2026-01-01 through 2026-12-01), 1,996 complete H4 bars and 332 completed UTC D1 bars. This is a real provider response, not a fixture.
+
+The first strict candidate variant (D1 ATR14 > ATR100 plus an added London-hours gate) produced:
+- May–June development: 1 closed trade, 0 wins, -1.005R at $0.10/side slippage; -1.009R at $0.20/side.
+- July–August development: 0 trades.
+- September–November exploratory holdout: 1 closed trade, 1 win, +1.496R at $0.10/side; +1.492R at $0.20/side.
+- Total: only 2 closed trades in six months. This is not a meaningful sample and does not prove an edge. The holdout has now been viewed and must no longer be described as untouched for subsequent variants.
+
+The initial result exposed an arbitrary London-hours restriction that was not part of the vendor's published rule summary. It has been removed. The engine now compares two explicitly defined volatility filters, both long-only and without a session restriction:
+1. C: completed D1 ATR14 > D1 ATR100.
+2. D: completed H4 ATR14 > median of the previous 50 completed H4 ATR14 values (current bar excluded).
+
+Both retain the H4 close above Bollinger(20,2) upper band, stop at signal-H4 low minus 0.25 × H4 ATR14, target 1.5R, next-H4-open execution proxy, $0.30 assumed spread and $0.10/$0.20 per-side slippage. These variants are exploratory; September–November results are not independent validation because the period was already inspected. Neither variant is eligible for live signals. A future forward sample with pre-frozen rules is required.
+
+This report deliberately records the negative and inconclusive result rather than importing the vendor's claimed 58.3% win rate.
