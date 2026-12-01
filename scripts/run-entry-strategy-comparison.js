@@ -1,0 +1,172 @@
+"use strict";
+
+// Predeclared, non-optimised strategy comparison.
+// Development: 2022-2023. Final candidate holdout: 2024-2025.
+// The holdout is evaluated once per workflow run and is not used to tune rules.
+
+const fs = require("node:fs");
+const path = require("node:path");
+const engine = require("../api/backtest").__test;
+
+const STRATEGIES = ["BASELINE_EMA_MACD", "PULLBACK_RECLAIM_EMA20", "BREAKOUT_20_H1"];
+const PERIODS = [
+  { name: "2022", start: "2022-01-01T00:00:00Z", end: "2023-01-01T00:00:00Z", partition: "DEVELOPMENT" },
+  { name: "2023", start: "2023-01-01T00:00:00Z", end: "2024-01-01T00:00:00Z", partition: "DEVELOPMENT" },
+  { name: "2024", start: "2024-01-01T00:00:00Z", end: "2025-01-01T00:00:00Z", partition: "FINAL_HOLDOUT" },
+  { name: "2025", start: "2025-01-01T00:00:00Z", end: "2026-01-01T00:00:00Z", partition: "FINAL_HOLDOUT" }
+];
+const STOP_ATR = 1.5;
+const TARGET_R = 2;
+const MAX_HOLD_HOURS = 72;
+const MAX_ENTRY_DISTANCE_PERCENT = 0.10;
+
+function loadCandles(file) {
+  const raw = fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "");
+  const lines = raw.trim().split(/\r?\n/);
+  const headers = lines[0].split(",").map(x => x.trim().toLowerCase());
+  const rows = lines.slice(1).map(line => {
+    const cells = line.split(",");
+    const row = {};
+    headers.forEach((key, i) => { row[key] = (cells[i] || "").trim(); });
+    return row;
+  });
+  const candles = engine.normalizeHistoricalCandles(rows, Date.now());
+  if (candles.length < 2000) throw new Error("INSUFFICIENT_HISTORY");
+  return candles;
+}
+
+function strategySignal(candles, h4, indicators, i, h4Index, strategy) {
+  if (strategy === "BASELINE_EMA_MACD") {
+    return engine.getSignal(candles, h4, indicators, i, h4Index, { includeDiagnostics: false });
+  }
+  if (h4Index < 20 || i < 21) return null;
+  const h4Side = engine.trend(h4, h4Index, 8, 20);
+  if (h4Side !== "BUY" && h4Side !== "SELL") return null;
+  const close = candles[i].close;
+  const prevClose = candles[i - 1].close;
+  const fast = indicators.e20[i];
+  const slow = indicators.e50[i];
+  const prevFast = indicators.e20[i - 1];
+  const histogram = indicators.histogram[i];
+  const atr = indicators.atr[i];
+  if (![close, prevClose, fast, slow, prevFast, histogram, atr].every(Number.isFinite) || atr <= 0) return null;
+
+  let side = null;
+  if (strategy === "PULLBACK_RECLAIM_EMA20") {
+    if (h4Side === "BUY" && fast > slow && prevClose <= prevFast && close > fast && histogram > 0) side = "BUY";
+    if (h4Side === "SELL" && fast < slow && prevClose >= prevFast && close < fast && histogram < 0) side = "SELL";
+  } else if (strategy === "BREAKOUT_20_H1") {
+    // The breakout range ends at i-1. The signal candle is never included.
+    const prior = candles.slice(i - 20, i);
+    if (prior.length !== 20) return null;
+    const priorHigh = Math.max(...prior.map(c => c.high));
+    const priorLow = Math.min(...prior.map(c => c.low));
+    if (h4Side === "BUY" && fast > slow && close > priorHigh && histogram > 0) side = "BUY";
+    if (h4Side === "SELL" && fast < slow && close < priorLow && histogram < 0) side = "SELL";
+  }
+  if (!side) return null;
+  const nextOpen = candles[i + 1]?.open;
+  if (!Number.isFinite(nextOpen) || nextOpen <= 0) return null;
+  const distance = Math.abs(nextOpen - close) / close * 100;
+  if (distance > MAX_ENTRY_DISTANCE_PERCENT) return null;
+  return { side, atr, entryDistancePercent: distance };
+}
+
+function metrics(trades) {
+  const wins = trades.filter(t => t.netR > 0);
+  const losses = trades.filter(t => t.netR < 0);
+  const winR = wins.reduce((s,t) => s+t.netR,0);
+  const lossR = Math.abs(losses.reduce((s,t) => s+t.netR,0));
+  let equity=0, peak=0, dd=0, streak=0, longest=0;
+  for (const t of trades) {
+    equity += t.netR; peak=Math.max(peak,equity); dd=Math.max(dd,peak-equity);
+    if (t.netR < 0) { streak++; longest=Math.max(longest,streak); } else if (t.netR > 0) streak=0;
+  }
+  return {
+    trades: trades.length, wins: wins.length, losses: losses.length,
+    winRatePercent: trades.length ? +(wins.length/trades.length*100).toFixed(2) : null,
+    profitFactor: lossR ? +(winR/lossR).toFixed(3) : winR ? "NO_LOSSES" : null,
+    netR: +equity.toFixed(3), expectancyR: trades.length ? +(equity/trades.length).toFixed(4) : null,
+    maxDrawdownR: +dd.toFixed(3), longestLossStreak: longest
+  };
+}
+
+function runOne(candles, h4, indicators, strategy, period, spreadUSD, slippage) {
+  const start=Date.parse(period.start), end=Date.parse(period.end);
+  const warm= candles.filter(c=>c.time+3600000<=start);
+  if (warm.length<400 || engine.makeH4(warm).length<100) return {status:"WARMUP_INCOMPLETE",metrics:null};
+  const scored=candles.filter(c=>c.time>=start && c.time<end);
+  if (!scored.length) return {status:"NO_PERIOD_DATA",metrics:null};
+  const gaps=[];
+  const maxGap=96*3600000;
+  if (scored[0].time-start>maxGap || end-(scored[scored.length-1].time+3600000)>maxGap) return {status:"PERIOD_BOUNDARY_GAP",metrics:null};
+  for(let k=1;k<scored.length;k++) if(scored[k].time-scored[k-1].time>maxGap) gaps.push(k);
+  if(gaps.length) return {status:"INTERNAL_DATA_GAP",metrics:null};
+
+  let h4Index=-1, i=Math.max(60,candles.findIndex(c=>c.time>=start)-1);
+  const lastIndex=candles.findIndex(c=>c.time>=end)-1;
+  if(lastIndex<0) return {status:"PERIOD_NOT_CLOSED",metrics:null};
+  const trades=[];
+  while(i<lastIndex) {
+    const closeTime=candles[i].time+3600000;
+    while(h4Index+1<h4.length && h4[h4Index+1].end<=closeTime) h4Index++;
+    if(closeTime<=start || closeTime>=end) { i++; continue; }
+    const signal=strategySignal(candles,h4,indicators,i,h4Index,strategy);
+    if(!signal) { i++; continue; }
+    const trade=engine.calculateTrade(candles,i,signal,slippage,lastIndex,true,spreadUSD,1);
+    if(trade.open) { i++; continue; }
+    const exitIndex=trade.exitIndex; delete trade.exitIndex;
+    trades.push(trade); i=Math.max(i+1,exitIndex+1);
+  }
+  return {status:"COMPLETE",metrics:metrics(trades),trades};
+}
+
+function run(file, outputFile) {
+  const candles=loadCandles(file), h4=engine.makeH4(candles), indicators=engine.buildIndicators(candles);
+  const spreadUSD=0.50, slippages=[0.10,0.20,0.30];
+  const results=[];
+  for(const strategy of STRATEGIES) for(const slippage of slippages) {
+    const yearly=PERIODS.map(period=>{
+      const r=runOne(candles,h4,indicators,strategy,period,spreadUSD,slippage);
+      return {year:period.name,partition:period.partition,status:r.status,metrics:r.metrics};
+    });
+    for(const partition of ["DEVELOPMENT","FINAL_HOLDOUT"]) {
+      const years=yearly.filter(y=>y.partition===partition);
+      const allTrades=years.flatMap(y=>{
+        const period=PERIODS.find(p=>p.name===y.year);
+        return runOne(candles,h4,indicators,strategy,period,spreadUSD,slippage).trades || [];
+      });
+      results.push({strategy,slippagePerSideUSD:slippage,spreadUSD,partition,
+        yearly:years,aggregate:metrics(allTrades),
+        decision:"RESEARCH_ONLY_NO_AUTOMATIC_SELECTION"});
+    }
+  }
+  const report={
+    report:"PREDECLARED_XAUUSD_ENTRY_STRATEGY_COMPARISON",
+    dataSource:"Sepaul Research public XAUUSD H1 BID OHLC; not XM execution data",
+    candleCount:candles.length,h4CandleCount:h4.length,
+    firstCandle:new Date(candles[0].time).toISOString(),lastCandle:new Date(candles[candles.length-1].time).toISOString(),
+    protocol:{
+      developmentYears:["2022","2023"],finalHoldoutYears:["2024","2025"],
+      holdoutUse:"FINAL_EVALUATION_ONLY; NO_PARAMETER_TUNING",
+      candidates:STRATEGIES,
+      signalTiming:"COMPLETED_H1_CLOSE; ENTRY_NEXT_H1_OPEN",
+      h4:"COMPLETED_H4_ONLY",d1:"NOT_USED",
+      stop:"ATR14 x 1.5",target:"2R",maxHoldingHours:MAX_HOLD_HOURS,
+      maxEntryDistancePercent:MAX_ENTRY_DISTANCE_PERCENT,
+      costModel:"FIXED_TOTAL_SPREAD_0.50_USD; SLIPPAGE_PER_SIDE_0.10_0.20_0.30_USD",
+      commissionIncluded:false,xmExecutionParityVerified:false,
+      caveat:"Candidate comparison is exploratory. The 2024-2025 baseline has been previously inspected; candidate holdout results are not used to tune these fixed rules."
+    },
+    results,
+    historicalWinProbability:"UNAVAILABLE",
+    tradeReadiness:"RESEARCH_ONLY_NOT_TRADE_READY",
+    generatedAt:new Date().toISOString()
+  };
+  const json=JSON.stringify(report,null,2)+"\n";
+  process.stdout.write(json);
+  if(outputFile){fs.mkdirSync(path.dirname(path.resolve(outputFile)),{recursive:true});fs.writeFileSync(outputFile,json);}
+  return report;
+}
+if(require.main===module) run(process.argv[2]||"/tmp/XAUUSD_secondary_h1.csv",process.argv[3]||"reports/entry-strategy-comparison.json");
+module.exports={STRATEGIES,PERIODS,strategySignal,metrics,runOne,run};
