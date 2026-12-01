@@ -115,3 +115,21 @@ The initial result exposed an arbitrary London-hours restriction that was not pa
 Both retain the H4 close above Bollinger(20,2) upper band, stop at signal-H4 low minus 0.25 × H4 ATR14, target 1.5R, next-H4-open execution proxy, $0.30 assumed spread and $0.10/$0.20 per-side slippage. These variants are exploratory; September–November results are not independent validation because the period was already inspected. Neither variant is eligible for live signals. A future forward sample with pre-frozen rules is required.
 
 This report deliberately records the negative and inconclusive result rather than importing the vendor's claimed 58.3% win rate.
+
+
+## Second live comparison run — two volatility-gate variants (2026-12-01)
+
+A subsequent preview API call returned HTTP 200 from Twelve Data with 7,992 H1 candles, 1,996 H4 bars and 332 completed UTC D1 bars (2026-01-01 to 2026-12-01). All 12 candidate result rows (two variants × three periods × two slippage settings) returned status OK. The following table uses the more conservative assumed slippage of $0.20 per side and a $0.30 assumed spread. It is an exploratory summary, not an independent holdout.
+
+| Variant | Period | Trades | Wins | Win rate | Expectancy | PF | Net R |
+|---|---|---:|---:|---:|---:|---:|---:|
+| C · D1 ATR14 > ATR100 | May–Jun | 1 | 0 | 0% | -1.009R | 0.000 | -1.009R |
+| C · D1 ATR14 > ATR100 | Jul–Aug | 1 | 1 | 100% | +1.490R | no losses | +1.490R |
+| C · D1 ATR14 > ATR100 | Sep–Nov (previously viewed) | 2 | 1 | 50% | +0.2385R | 1.469 | +0.477R |
+| D · H4 ATR14 > prior-50 median | May–Jun | 1 | 1 | 100% | +1.495R | no losses | +1.495R |
+| D · H4 ATR14 > prior-50 median | Jul–Aug | 8 | 6 | 75% | +0.6749R | 3.690 | +5.399R |
+| D · H4 ATR14 > prior-50 median | Sep–Nov (previously viewed) | 4 | 2 | 50% | -0.3067R | 0.390 | -1.227R |
+
+The combined sample is only 4 trades for C and 13 trades for D. D's apparent development-period performance (9 trades) deteriorates in the previously viewed Sep–Nov period (4 trades, negative expectancy and PF below 1). C has too few trades to evaluate. The apparent combined D win rate is 9/13 (69.2%), but must not be presented as a validated win probability; it hides the negative later segment and is far below the pre-registered 100-trade initial review target.
+
+Decision: neither C nor D is accepted. Do not connect either to live AL signals. Do not tune parameters against Sep–Nov; that segment is already exposed and is exploratory only. The next valid evidence must come from a fresh, frozen forward period or a newly reserved chronological period that has not been inspected. This run still excludes verified XM commissions, swaps and actual bid/ask tick execution, so it cannot establish broker-net profitability.
