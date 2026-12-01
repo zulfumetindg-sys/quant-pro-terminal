@@ -37,7 +37,7 @@ function loadCandles(file) {
 }
 
 function strategySignal(candles, h4, indicators, i, h4Index, strategy) {
-  if (strategy === "BASELINE_EMA_MACD" || strategy.startsWith("EMA_STRENGTH_") || strategy.startsWith("H4_STRENGTH_") || strategy.startsWith("H1_ADX_") || strategy.startsWith("H4_ADX_") || strategy === "MACD_ZERO_CROSS") {
+  if (strategy === "BASELINE_EMA_MACD" || strategy.startsWith("EMA_STRENGTH_") || strategy.startsWith("H4_STRENGTH_") || strategy.startsWith("H1_ADX_") || strategy.startsWith("H4_ADX_") || strategy === "D1_ALIGNMENT" || strategy === "D1_EMA_ORDER" || strategy === "MACD_ZERO_CROSS") {
     const signal = engine.getSignal(candles, h4, indicators, i, h4Index, {
       includeDiagnostics: strategy !== "BASELINE_EMA_MACD"
     });
@@ -52,6 +52,14 @@ function strategySignal(candles, h4, indicators, i, h4Index, strategy) {
       const threshold = Number(strategy.slice("H4_STRENGTH_".length));
       const strength = signal.trendDiagnostics?.h4EmaSpreadPercent;
       return Number.isFinite(threshold) && Number.isFinite(strength) && strength >= threshold ? signal : null;
+    }
+    if (strategy === "D1_ALIGNMENT" || strategy === "D1_EMA_ORDER") {
+      const daily = indicators.d1Diagnostics?.[i];
+      if (!daily) return null;
+      const aligned = strategy === "D1_ALIGNMENT"
+        ? daily.confirmation === signal.side
+        : daily.emaTrend === signal.side;
+      return aligned ? signal : null;
     }
     if (strategy.startsWith("H1_ADX_")) {
       const threshold = Number(strategy.slice("H1_ADX_".length));
