@@ -478,7 +478,7 @@ function hasPeriodContinuity(candles, periodStart, periodEnd, periodComplete, no
   );
   if (periodCandles.length === 0) return false;
 
-  const maxGapMs = 72 * 3600000;
+  const maxGapMs = 96 * 3600000; // allow documented 74h holiday closures in historical feed
   if (periodCandles[0].time - periodStart > maxGapMs) return false;
 
   for (let i = 1; i < periodCandles.length; i++) {
@@ -543,7 +543,7 @@ function runBacktest(candles, h4, indicators, slippage, period, now = Date.now()
       periodStatus: "PERIOD_DATA_GAP",
       warmupComplete: true,
       continuityComplete: false,
-      maximumAllowedGapHours: 72,
+      maximumAllowedGapHours: 96,
       spreadUSD: SPREAD_USD,
       slippagePerSideUSD: slippage,
       metrics: null,
@@ -551,7 +551,7 @@ function runBacktest(candles, h4, indicators, slippage, period, now = Date.now()
       volatilityOutcomes: null,
       openTrade: null,
       lastTrades: [],
-      warning: "Test döneminde 72 saati aşan veri boşluğu, güncel olmayan son mum veya dönem sınırına yakın yeterli mum bulunmadığı için performans hesaplanmadı."
+      warning: "Test döneminde 96 saati aşan veri boşluğu, güncel olmayan son mum veya dönem sınırına yakın yeterli mum bulunmadığı için performans hesaplanmadı."
     };
   }
 
@@ -634,7 +634,7 @@ function hasForwardWarmup(candles, forwardStart) {
   if (history.length < 400) return false;
 
   const h1Warmup = history.slice(-400);
-  const maxGapMs = 72 * 3600000;
+  const maxGapMs = 96 * 3600000; // allow documented 74h holiday closures in historical feed
 
   if (h1Warmup[h1Warmup.length - 1].time + 3600000 <
       forwardStart - maxGapMs) return false;
