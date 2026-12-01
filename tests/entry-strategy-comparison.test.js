@@ -1,7 +1,7 @@
 "use strict";
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const {strategySignal,STRATEGIES,metrics}=require("../scripts/run-entry-strategy-comparison");
+const {strategySignal,STRATEGIES,metrics,calculateTradeBid}=require("../scripts/run-entry-strategy-comparison");
 
 test("comparison uses a fixed, predeclared candidate set",()=>{
   assert.deepEqual(STRATEGIES,["BASELINE_EMA_MACD","PULLBACK_RECLAIM_EMA20","BREAKOUT_20_H1"]);
@@ -15,6 +15,18 @@ test("20-bar breakout excludes the signal candle high from its reference range",
   const indicators={e20:Array(23).fill(101),e50:Array(23).fill(100),histogram:Array(23).fill(1),atr:Array(23).fill(2)};
   const signal=strategySignal(candles,h4,indicators,21,24,"BREAKOUT_20_H1");
   assert.equal(signal?.side,"BUY");
+});
+
+test("BID OHLC cost model charges full spread on BUY entry and SELL exit only",()=>{
+  const candles=Array.from({length:3},(_,i)=>({time:i*3600000,open:100,high:102,low:99,close:101}));
+  const buy=calculateTradeBid(candles,0,{side:"BUY",atr:1},0,2,true,0.5);
+  assert.equal(buy.entry,100.5);
+  assert.equal(buy.entrySpreadUSD,0.5);
+  assert.equal(buy.exitSpreadUSD,0);
+  const sell=calculateTradeBid(candles,0,{side:"SELL",atr:1},0,2,true,0.5);
+  assert.equal(sell.entry,100);
+  assert.equal(sell.entrySpreadUSD,0);
+  assert.equal(sell.exitSpreadUSD,0.5);
 });
 
 test("metrics reports empty samples honestly",()=>{
