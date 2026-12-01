@@ -32,13 +32,13 @@ test("Dukascopy CSV parser reads millisecond UTC timestamps and sorts bars",()=>
 });
 
 test("bid/ask pairing rejects unpaired data and reports observed spread",()=>{
-  const bid=sampleRows(0,500);
-  const ask=sampleRows(0.25,500);
+  const bid=sampleRows(0,502);
+  const ask=sampleRows(0.25,502);
   const paired=engine.pairBidAsk(bid,ask);
-  assert.equal(paired.quality.pairedBars,500);
+  assert.equal(paired.quality.pairedBars,502);
   assert.equal(paired.quality.spreadUSD.median,0.25);
   assert.equal(paired.quality.missingRatio,0);
-  assert.throws(()=>engine.pairBidAsk(bid,ask.slice(1)),/BID_ASK_TIMESTAMP_MISMATCH/);
+  assert.throws(()=>engine.pairBidAsk(bid,ask.slice(2)),/BID_ASK_TIMESTAMP_MISMATCH/);
 });
 
 test("paired execution engine returns an explicit research-only result without inventing a win rate",()=>{
