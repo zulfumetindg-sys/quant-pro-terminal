@@ -472,6 +472,17 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles) {
     };
   }
 
+  if (volatilityShock.available && volatilityShock.blocking) {
+    return {
+      ...base,
+      status: "WAIT",
+      reason: "EXTREME_VOLATILITY_SHOCK",
+      blockReasons: ["EXTREME_VOLATILITY_SHOCK"],
+      h1Trend: h1.trend,
+      h4Trend: h4.trend
+    };
+  }
+
   const entry = h1.price;
   const distance =
     Math.abs(currentPrice - entry) / Math.abs(entry) * 100;
