@@ -102,7 +102,7 @@ function run(file, outputFile) {
     const trades = valid.flatMap(r => r.closedTrades.map(t => ({ ...t, period: r.period })));
     return {
       slippagePerSideUSD: slippage,
-      observedSpreadMultiplier: spreadMultiplier,
+      spreadCostMultiplier: spreadMultiplier,
       fallbackSpreadUSD,
       validYearCount: valid.length,
       requestedYearCount: periods.length,
@@ -132,7 +132,7 @@ function run(file, outputFile) {
     spreadSource: process.env.QUANT_PRO_SPREAD_SOURCE || "Per-candle source-feed opening bid/ask spread when present; not XM execution spread and not intrabar-varying spread",
     commissionIncluded: false,
     sourceAttribution: process.env.QUANT_PRO_ATTRIBUTION || "EV Trading Labs",
-    observedSpreadMultipliers: spreadMultipliers,
+    spreadCostMultipliers: spreadMultipliers,
     fallbackSpreadUSD,
     slippageScenariosPerSideUSD: slippages,
     xmExecutionParityVerified: false,
