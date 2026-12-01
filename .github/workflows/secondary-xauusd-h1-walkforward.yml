@@ -1,5 +1,5 @@
 name: Secondary XAUUSD H1 independent feed walk-forward
-# Includes a development-only liquidity sweep screen; never tunes on holdout.
+# Includes a development-only liquidity sweep screen; never tunes on holdout. Run 2.
 
 on:
   push:
