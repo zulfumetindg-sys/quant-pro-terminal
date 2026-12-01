@@ -82,11 +82,14 @@ function run(file, outputFile) {
   const periods = completedCalendarYears(candles);
   if (!periods.length) throw new Error("NO_COMPLETED_CALENDAR_YEAR_WITH_POST_PERIOD_DATA");
 
-  const spreads = [0.30, 0.50, 0.70];
+  const fallbackSpreadUSD = 0.30;
+  const spreadMultipliers = [1.0, 1.5, 2.0];
   const slippages = [0.10, 0.20, 0.30, 0.50];
-  const scenarios = spreads.flatMap(spreadUSD => slippages.map(slippage => {
+  const scenarios = spreadMultipliers.flatMap(spreadMultiplier => slippages.map(slippage => {
     const results = periods.map(period => engine.runBacktest(
-      candles, h4, indicators, slippage, period, Date.now(), { includeTrades: true, spreadUSD }
+      candles, h4, indicators, slippage, period, Date.now(), {
+        includeTrades: true, spreadUSD: fallbackSpreadUSD, spreadMultiplier
+      }
     ));
     const valid = results.filter(r => r.periodStatus === "PERIOD_COMPLETE" &&
       r.warmupComplete === true && r.continuityComplete === true && Array.isArray(r.closedTrades));
@@ -99,7 +102,8 @@ function run(file, outputFile) {
     const trades = valid.flatMap(r => r.closedTrades.map(t => ({ ...t, period: r.period })));
     return {
       slippagePerSideUSD: slippage,
-      spreadUSD,
+      observedSpreadMultiplier: spreadMultiplier,
+      fallbackSpreadUSD,
       validYearCount: valid.length,
       requestedYearCount: periods.length,
       excludedPeriods: excluded,
@@ -124,9 +128,11 @@ function run(file, outputFile) {
     firstCandle: new Date(candles[0].time).toISOString(),
     lastCandle: new Date(candles[candles.length - 1].time).toISOString(),
     periodPolicy: "FULL_CALENDAR_YEARS_ONLY; EACH_YEAR_HAS_PRIOR_WARMUP; NO_PARAMETER_OPTIMIZATION",
-    executionModel: "NEXT_H1_OPEN_PROXY; MID_OHLC; SPREAD_STRESSED_AT_0.30_0.50_0.70_USD; SLIPPAGE_PER_SIDE_STRESSED",
+    executionModel: "NEXT_H1_OPEN_PROXY; MID_OHLC; OBSERVED_H1_OPEN_SPREAD_SCALED_AT_1X_1.5X_2X; FALLBACK_SPREAD_0.30_USD_WHEN_MISSING; SLIPPAGE_PER_SIDE_STRESSED",
+    spreadSource: "Per-candle source-feed opening bid/ask spread when present; not XM execution spread and not intrabar-varying spread",
     commissionIncluded: false,
-    spreadScenariosUSD: spreads,
+    observedSpreadMultipliers: spreadMultipliers,
+    fallbackSpreadUSD,
     slippageScenariosPerSideUSD: slippages,
     xmExecutionParityVerified: false,
     scenarios,
