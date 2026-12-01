@@ -6,7 +6,6 @@ const MARKET = "XAUUSD";
 
 const STOP_ATR = 1.5;
 const TARGET_R = 2.0;
-const MIN_NET_TARGET_R = 1.8;
 const MAX_ENTRY_DISTANCE_PERCENT = 0.50;
 const CACHE_TTL_MS = 60000;
 const MAX_QUOTE_AGE_MS = 180000;
@@ -400,13 +399,11 @@ function analyzeTrend(candles, fastPeriod, slowPeriod) {
 
 function getRiskRewardDisclosure() {
   return {
-    grossRiskReward: `1:${TARGET_R.toFixed(1)}`,
-    grossRiskRewardBasis: "BEFORE_SPREAD_SLIPPAGE_AND_COMMISSION",
-    netRiskReward: null,
-    netRiskRewardStatus: "UNAVAILABLE_BROKER_EXECUTION_COSTS_NOT_VERIFIED",
-    minimumRequiredNetRiskReward: `1:${MIN_NET_TARGET_R.toFixed(1)}`,
-    tradeReady: false,
-    tradeReadinessReason: "XM_BID_ASK_SPREAD_SLIPPAGE_AND_COMMISSION_NOT_VERIFIED"
+    riskReward: `1:${TARGET_R.toFixed(1)}`,
+    riskRewardBasis: "TECHNICAL_PRICE_LEVELS_ONLY",
+    signalMode: "INDEPENDENT_MARKET_ANALYSIS",
+    historicalWinProbability: "UNAVAILABLE",
+    backtestStatus: "NOT_VALIDATED_FOR_THIS_EXACT_LIVE_ENTRY_MODEL"
   };
 }
 
@@ -426,9 +423,9 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles) {
     priceChangeFromLastCompletedD1ClosePercent: changeFromClosePercent(currentPrice, d1?.price),
     priceChangeFromLastCompletedH1ClosePercent: changeFromClosePercent(currentPrice, h1.price),
     volatilityShock,
-    executionStatus: "RESEARCH_ONLY_NOT_TRADE_READY",
+    executionStatus: "SIGNALS_ONLY_RESEARCH",
     historicalWinProbability: "UNAVAILABLE",
-    backtestStatus: "NOT_INDEPENDENTLY_VALIDATED",
+    backtestStatus: "NOT_VALIDATED_FOR_THIS_EXACT_LIVE_ENTRY_MODEL",
     timeframe: "H1 + COMPLETED H4",
     dailyRole: "AUXILIARY_DIAGNOSTIC_ONLY_NOT_A_SIGNAL_FILTER",
     dailyTrend: d1?.trend || "UNAVAILABLE",
@@ -584,7 +581,7 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles) {
     riskReward: `1:${TARGET_R.toFixed(1)}`,
     riskRewardBasis: "GROSS_BEFORE_SPREAD_SLIPPAGE_AND_COMMISSION",
     entryModelWarning:
-      "Giriş, Twelve Data quote yanıtındaki son 1 dakikalık mumun close fiyatıdır; gerçek zamanlı tick veya işlem yapılabilir bid/ask değildir. Spread, kayma ve komisyon dahil değildir. Mesafe, son tamamlanmış H1 kapanışına göredir."
+      "Giriş seviyesi bağımsız piyasa veri sağlayıcısının son 1 dakikalık mum kapanışından alınır. Bu değer teknik referanstır; anlık tick fiyatı garantisi değildir. Giriş mesafesi son tamamlanmış H1 kapanışına göre hesaplanır."
   };
 }
 
@@ -792,10 +789,10 @@ module.exports = async function handler(req, res) {
       h4: analyzeTrend(h4Candles, 8, 20),
       d1: analyzeDailyTrend(dailyCandles),
       signal,
-      executionStatus: "RESEARCH_ONLY_NOT_TRADE_READY",
+      executionStatus: "SIGNALS_ONLY_RESEARCH",
       dailyCandleAlignment: "AGGREGATED_FROM_COMPLETED_H1_UTC_DAYS; DIAGNOSTIC_ONLY; EXECUTION_PLATFORM_DAY_ALIGNMENT_NOT_VERIFIED",
       warning:
-        "Ana sinyal yalnızca H1 + tamamlanmış H4 ile üretilir; D1, tamamlanmış H1 mumlarından UTC gününe göre türetilen yardımcı tanılamadır ve sinyali engellemez. Kullanılan işlem platformunun H4/D1 mum hizalaması doğrulanmamıştır. Fiyat zaman damgası en fazla 180 saniye eski olmalıdır. Bid/ask, gerçek spread, kayma, komisyon ve bağımsız ileri test doğrulanmamıştır.",
+        "Ana sinyal yalnızca tamamlanmış H1 ve H4 mumlarıyla üretilir. D1 yalnızca yardımcı piyasa bağlamıdır, sinyali engellemez. Fiyat verisi 180 saniyeden eskiyse sinyal üretilmez. Bu teknik araştırma çıktısıdır; geçmiş başarı olasılığı bu kesin giriş modeli için henüz doğrulanmamıştır.",
       generatedAt: new Date().toISOString()
     };
     cachedPayload = payload;
