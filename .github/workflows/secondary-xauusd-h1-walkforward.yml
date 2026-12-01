@@ -48,6 +48,15 @@ jobs:
         run: node scripts/run-liquidity-sweep-development.js /tmp/XAUUSD_secondary_h1.csv reports/xauusd-liquidity-sweep-development.json
       - name: Screen volatility compression breakout on development data only
         run: node scripts/run-volatility-compression-development.js /tmp/XAUUSD_secondary_h1.csv reports/xauusd-volatility-compression-development.json
+      - name: Download checksum-verified multi-timeframe bid OHLC archive
+        run: |
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://raw.githubusercontent.com/sepaulresearch/market-datasets/main/data/xauusd/xauusd_raw_spread_multitf.zip \
+            --output /tmp/xauusd_multitf.zip
+          echo "ef24df726a5bf132f2e481bbb2b68a0a2fc446399a4129607ada50f1252dc2c8  /tmp/xauusd_multitf.zip" | sha256sum --check
+          unzip -p /tmp/xauusd_multitf.zip xauusd_m15.csv > /tmp/xauusd_m15.csv
+      - name: Screen fixed M15 liquidity sweep on development years only
+        run: node scripts/run-m15-liquidity-sweep-development.js /tmp/xauusd_m15.csv reports/xauusd-m15-liquidity-sweep-development.json
       - name: Publish research artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -57,7 +66,7 @@ jobs:
             reports/secondary-xauusd-h1-diagnostics.json
             reports/secondary-xauusd-h1-walkforward.json
             reports/entry-strategy-comparison.json
-            reports/xauusd-liquidity-sweep-development.json
+            reports/xauusd-liquidity-sweep-development.json\n            reports/xauusd-m15-liquidity-sweep-development.json
             reports/xauusd-volatility-compression-development.json
           if-no-files-found: error
           retention-days: 30
