@@ -38,6 +38,8 @@ jobs:
         run: node scripts/run-entry-strategy-comparison.js /tmp/XAUUSD_secondary_h1.csv reports/entry-strategy-comparison.json
       - name: Screen trend-strength filters on development data only
         run: node scripts/run-regime-filter-screen.js /tmp/XAUUSD_secondary_h1.csv reports/xauusd-regime-filter-screen.json
+      - name: Screen ADX regime filters on development data only
+        run: node scripts/run-adx-regime-screen.js /tmp/XAUUSD_secondary_h1.csv reports/xauusd-adx-regime-screen.json
       - name: Upload comparison report
         uses: actions/upload-artifact@v4
         with:
@@ -46,5 +48,6 @@ jobs:
             reports/secondary-xauusd-h1-conversion.json
             reports/entry-strategy-comparison.json
             reports/xauusd-regime-filter-screen.json
+            reports/xauusd-adx-regime-screen.json
           if-no-files-found: error
           retention-days: 30
