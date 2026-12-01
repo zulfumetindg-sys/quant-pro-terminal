@@ -153,7 +153,7 @@ function run(file,outputFile) {
       model:"L2_REGULARIZED_LOGISTIC_REGRESSION",features:FEATURE_NAMES,
       weights:weights.map(x=>+x.toFixed(6)),
       calibration:"UNVERIFIED; probabilities are model scores, not proven win probabilities",
-      decision:selected.length>=MIN_SELECTED_TRADES&&selected.length>=MIN_TRAIN_TRADES&&
+      decision:selected.length>=MIN_SELECTED_TRADES&&
         comparison.blockBootstrapExpectancyCI(selected,2000,10,20261201).lower95>0
         ?"CANDIDATE_FOR_FURTHER_INDEPENDENT_VALIDATION":"NO_AI_EDGE_EVIDENCE"});
   }
