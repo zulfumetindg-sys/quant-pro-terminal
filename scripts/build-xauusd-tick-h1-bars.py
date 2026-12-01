@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 
 ROOT="data/tick-mirror"
 OUT="data/tick-mirror/xauusd_bid_ask_h1_2024_2025.csv"
+OUT_H4="data/tick-mirror/xauusd_bid_ask_h4_2024_2025.csv"
 def parse_ts(value):
     value=value.strip()
     if value.isdigit():
@@ -41,3 +42,27 @@ with open(OUT,"w",newline="",encoding="utf-8") as f:
         w.writerow([datetime.fromtimestamp(hour*3600,timezone.utc).isoformat().replace("+00:00","Z"),*b])
 print(f"H1_BID_ASK_BARS={len(bars)}")
 print(f"OUTPUT={OUT}")
+
+# Aggregate only complete UTC-aligned groups of four H1 bars; never fill missing hours.
+h4={}
+for hour,b in sorted(bars.items()):
+    group=hour//4
+    slot=hour%4
+    entry=h4.setdefault(group,{"slots":{},"ticks":0})
+    entry["slots"][slot]=b
+    entry["ticks"]+=b[8]
+complete=[]
+for group,entry in sorted(h4.items()):
+    slots=entry["slots"]
+    if len(slots)!=4 or sorted(slots)!=[0,1,2,3]:
+        continue
+    seq=[slots[x] for x in range(4)]
+    bid=[seq[0][0],max(x[1] for x in seq),min(x[2] for x in seq),seq[-1][3]]
+    ask=[seq[0][4],max(x[5] for x in seq),min(x[6] for x in seq),seq[-1][7]]
+    complete.append((group,bid,ask,entry["ticks"]))
+with open(OUT_H4,"w",newline="",encoding="utf-8") as f:
+    w=csv.writer(f);w.writerow(["time","bid_open","bid_high","bid_low","bid_close","ask_open","ask_high","ask_low","ask_close","ticks"])
+    for group,bid,ask,ticks in complete:
+        w.writerow([datetime.fromtimestamp(group*4*3600,timezone.utc).isoformat().replace("+00:00","Z"),*bid,*ask,ticks])
+print(f"H4_COMPLETE_BID_ASK_BARS={len(complete)}")
+print(f"OUTPUT_H4={OUT_H4}")
