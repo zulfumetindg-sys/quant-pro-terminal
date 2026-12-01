@@ -845,7 +845,7 @@ module.exports = async function handler(req, res) {
       const { runComparison } = require("../lib/strategy-comparison-engine");
       const candleMap = new Map();
       for (const period of PERIODS) {
-        const start = Date.parse(period.start) - 80 * 86400000;
+        const start = Date.parse(period.start) - 120 * 86400000;
         const end = Date.parse(period.end);
         const formatUtc = value => new Date(value).toISOString().slice(0, 19).replace("T", " ");
         const url = new URL("https://api.twelvedata.com/time_series");
