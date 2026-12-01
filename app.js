@@ -731,7 +731,7 @@ function renderStrategyComparison() {
   const results = $("compareResults");
   const selectedPeriodRows = rows;
   const modelKeys = [...new Set(selectedPeriodRows.map(x => x.model + "|" + x.d1Filter))];
-  const holdout = payload.results.filter(x => x.period === "EYLUL_KASIM" && x.slippagePerSideUSD === 0.2);
+  const holdout = payload.results.filter(x => x.period === "EYLUL_KASIM" && x.slippagePerSideUSD === slippage);
   const latest = payload.data && payload.data.lastCandle ? new Date(payload.data.lastCandle) : null;
   $("compareMeta").textContent =
     "Veri: " + compareEscape(payload.data?.provider || "—") +
@@ -742,9 +742,9 @@ function renderStrategyComparison() {
     " · Sonuç: " + payload.results.length + "/30";
   const holdoutControl = holdout.find(x=>x.model==="CONTROL");
   summary.innerHTML = [
-    ["HOLDOUT KONTROL WR",holdoutControl?.metrics?.winRatePercent == null ? "—" : holdoutControl.metrics.winRatePercent+"%"],
-    ["HOLDOUT KONTROL PF",holdoutControl?.metrics?.profitFactor ?? "—"],
-    ["HOLDOUT KONTROL NET R",holdoutControl?.metrics?.netR == null ? "—" : holdoutControl.metrics.netR+"R"],
+    ["HOLDOUT KONTROL WR · $"+slippage.toFixed(2),holdoutControl?.metrics?.winRatePercent == null ? "—" : holdoutControl.metrics.winRatePercent+"%"],
+    ["HOLDOUT KONTROL PF · $"+slippage.toFixed(2),holdoutControl?.metrics?.profitFactor ?? "—"],
+    ["HOLDOUT KONTROL NET R · $"+slippage.toFixed(2),holdoutControl?.metrics?.netR == null ? "—" : holdoutControl.metrics.netR+"R"],
     ["HOLDOUT MODEL SAYISI",holdout.length+"/5"]
   ].map(x=>'<div><span>'+compareEscape(x[0])+'</span><strong>'+compareEscape(x[1])+'</strong></div>').join("");
   if (!rows.length) {
@@ -757,7 +757,7 @@ function renderStrategyComparison() {
     const passed=!!m && row.status==="OK" && m.tradeCount>=30 && m.expectancyR>0 && Number(m.profitFactor)>1;
     const gateList=Object.entries(row.gateCounts||{}).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
     return '<article class="comparison-card">'+
-      '<div class="comparison-card-head"><strong>'+compareEscape(title)+'</strong><span class="comparison-state '+(passed?"pass":"blocked")+'">'+(passed?"ASGARİ EŞİKLERİ GEÇTİ":"KANIT YETERSİZ / BAŞARISIZ")+'</span></div>'+
+      '<div class="comparison-card-head"><strong>'+compareEscape(title)+'</strong><span class="comparison-state '+(passed?"pass":"blocked")+'">'+(passed?"BU DÖNEMDE EŞİKLERİ GEÇTİ":"KANIT YETERSİZ / BAŞARISIZ")+'</span></div>'+
       '<div class="comparison-period">'+compareEscape(row.period)+' · '+(row.sampleRole==="UNTOUCHED_HOLDOUT"?"ÖNCEDEN AYRILMIŞ HOLDOUT":"GELİŞTİRME DÖNEMİ")+' · kayma/yön $'+compareEscape(slippage.toFixed(2))+'</div>'+
       (m?'<div class="comparison-metrics">'+
         '<div><span>İşlem</span><b>'+compareFormat(m.tradeCount)+'</b></div>'+
@@ -841,11 +841,11 @@ function updateRiskCalculator() {
   };
   const status=$("riskStatus");
   if(result.ok) {
-    status.textContent="Hesaplandı; broker doğrulaması yapılmadı. Hacim "+result.volume+" lot · tahmini toplam risk €"+result.estimatedRiskEUR+" / bütçe €"+result.riskBudgetEUR+". Bu değer emir değildir.";
+    status.textContent="Hesaplandı; broker doğrulaması yapılmadı. Hacim "+result.volume+" lot · stop riski €"+result.stopRiskEUR+" + tahmini tur maliyeti €"+result.estimatedRoundTripCostEUR+" = toplam €"+result.estimatedRiskEUR+" / bütçe €"+result.riskBudgetEUR+". Bu değer emir değildir.";
     status.className="journal-status ok";
   } else {
-    const missing=result.missing? " Eksik alan: "+result.missing.join(", ")+".":"";
-    status.textContent=(messages[result.reason]||"Risk hesabı blokelendi.")+missing+" Hiçbir lot büyüklüğü önerilmedi.";
+    const missing=result.missing? " Eksik alan: "+result.missing.map(k=>({entryPrice:"giriş fiyatı",stopPrice:"stop fiyatı",contractSize:"ons/lot sözleşme büyüklüğü",usdToEur:"USD/EUR dönüşümü",minVolume:"minimum lot",volumeStep:"lot adımı",roundTripCostEURPerLot:"lot başına tur maliyeti"}[k]||k)).join(", ")+".":"";
+    status.textContent=(messages[result.reason]||"Risk hesabı blokelendi.")+(result.reason==="MINIMUM_VOLUME_EXCEEDS_RISK_BUDGET"?" Minimum lotun tahmini riski €"+result.minimumVolumeRiskEUR+"; bütçe €"+result.riskBudgetEUR+".":"")+missing+" Hiçbir lot büyüklüğü önerilmedi.";
     status.className="journal-status bad";
   }
 }
