@@ -1349,10 +1349,10 @@ test("manual journal rejects incomplete negative mutation results", async () => 
 });
 
 
-test("historical period is not scored when its candles contain a gap over 72 hours", () => {
+test("historical period is not scored when its candles contain a gap over 96 hours", () => {
   const base = Date.UTC(2026, 4, 1, 0, 0, 0);
   const data = Array.from({ length: 1100 }, (_, i) =>
-    candle(base + i * 3600000 + (i >= 700 ? 96 * 3600000 : 0),
+    candle(base + i * 3600000 + (i >= 700 ? 120 * 3600000 : 0),
       2300 + i * 0.03 + 2 * Math.sin(i / 9), 1)
   );
   const h4 = backtest.makeH4(data);
@@ -1370,7 +1370,7 @@ test("historical period is not scored when its candles contain a gap over 72 hou
   assert.equal(result.metrics, null);
 });
 
-test("incomplete historical period is not scored when its last candle is over 72 hours stale", () => {
+test("incomplete historical period is not scored when its last candle is over 96 hours stale", () => {
   const base = Date.UTC(2026, 0, 5, 0, 0, 0);
   const data = Array.from({ length: 1000 }, (_, i) =>
     candle(base + i * 3600000, 2300 + i * 0.03 + 2 * Math.sin(i / 9), 1)
