@@ -529,7 +529,9 @@ test("closed or unverified market status fails closed", async () => {
       });
       await assert.rejects(
         live.getLatestQuote("test-key"),
-        /MARKET_CLOSED_OR_STATUS_UNVERIFIED/
+        marketStatus === false
+          ? /PROVIDER_MARKET_CLOSED/
+          : /PROVIDER_MARKET_STATUS_UNAVAILABLE/
       );
     }
   } finally {
