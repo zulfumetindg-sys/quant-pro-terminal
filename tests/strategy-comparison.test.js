@@ -1,7 +1,7 @@
 "use strict";
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const engine=require("../api/strategy-comparison-engine");
+const engine=require("../lib/strategy-comparison-engine");
 
 function candles(count=24*70) {
   const out=[];
