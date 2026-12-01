@@ -27,3 +27,23 @@ test("dashboard never fabricates historical probability or net R:R", () => {
 test("dashboard has no order execution integration", () => {
   assert.doesNotMatch(html, /\/api\/order|placeOrder|sendOrder|mt5/i);
 });
+
+const simpleHtml = fs.readFileSync(path.join(__dirname, "..", "public", "gold-edge.html"), "utf8");
+const simpleApi = fs.readFileSync(path.join(__dirname, "..", "api", "gold-edge.js"), "utf8");
+
+test("simplified GOLD SIGNAL screen only shows technical XAUUSD decision levels", () => {
+  assert.match(simpleHtml, /XAUUSD/);
+  assert.match(simpleHtml, /api\/gold-edge/);
+  assert.match(simpleHtml, /AL \(BUY\)/);
+  assert.match(simpleHtml, /SAT \(SELL\)/);
+  assert.match(simpleHtml, /STOP LOSS/);
+  assert.match(simpleHtml, /HEDEF 1 \(TP1\)/);
+  assert.match(simpleHtml, /HEDEF 2 \(TP2\)/);
+  assert.doesNotMatch(simpleHtml, /Research Lab|MANUAL TRADE JOURNAL|Tarihsel geri testi/i);
+});
+
+test("simplified endpoint derives TP1 and TP2 from the technical engine stop and target", () => {
+  assert.match(simpleApi, /require\("\.\/signal-engine"\)/);
+  assert.match(simpleApi, /s\.tp1\s*=/);
+  assert.match(simpleApi, /s\.tp2\s*=/);
+});
