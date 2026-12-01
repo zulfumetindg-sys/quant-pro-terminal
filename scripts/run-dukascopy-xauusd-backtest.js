@@ -188,7 +188,7 @@ function run({bidFile,askFile,slippage=[0.10,0.20]}){
   return {
     engine:"QUANT_PRO_DUKASCOPY_BID_ASK_RESEARCH_V1",
     status:"RESEARCH_ONLY_NOT_TRADE_READY",
-    provider:"Dukascopy public feed via dukascopy-node; not XM broker feed",
+    provider:"Dukascopy public tick feed via tradedesk-marketdata direct .bi5 downloader; not XM broker feed",
     symbol:"XAUUSD",timeframe:"H1 signals + completed H4 confirmation",
     sourceFiles:{bid:path.basename(bidFile),ask:path.basename(askFile)},
     dataQuality:{...paired.quality,bidInvalidRows:bid.invalidRows,askInvalidRows:ask.invalidRows,
