@@ -71,7 +71,7 @@ On 2026-12-01, the deployed Twelve Data signal endpoint returned HTTP 502 becaus
 
 RESEARCH ONLY — NOT TRADE READY.
 
-No candidate in this note has been independently replicated in QUANT PRO yet. No reported external performance has been copied into the live signal engine. Production branch remains untouched.
+Candidates C and D have now been mechanically replicated on the available Twelve Data history, but their small exploratory samples do not validate an edge. No reported external performance has been copied into the live signal engine. Production branch remains untouched.
 
 
 ## Added candidate C — H4 Bollinger breakout (2026-12-01)
@@ -82,7 +82,7 @@ Frozen replication rules:
 - Use completed H4 candles built from four consecutive completed UTC H1 bars.
 - Long only: H4 close must be strictly above the upper Bollinger band, period 20 and population standard deviation 2.
 - Volatility gate: latest completed UTC D1 ATR(14) must be greater than D1 ATR(100). Both ATRs are simple moving averages of true range in this implementation; this is an explicit reproducible proxy because the vendor's exact ATR smoothing convention is not published.
-- The signal H4 candle must open at 08:00, 12:00, or 16:00 UTC (London session 08:00–17:00).
+- No session-hours restriction. An earlier experimental London-hours gate was removed because it was not part of the published rule summary.
 - Stop: signal H4 low minus 0.25 × H4 ATR(14).
 - Target: 1.5R.
 - Entry: next completed H4 open plus half assumed spread and slippage. This deliberately avoids the vendor's same-signal-close fill and is therefore a different, more conservative execution proxy.
@@ -133,3 +133,21 @@ A subsequent preview API call returned HTTP 200 from Twelve Data with 7,992 H1 c
 The combined sample is only 4 trades for C and 13 trades for D. D's apparent development-period performance (9 trades) deteriorates in the previously viewed Sep–Nov period (4 trades, negative expectancy and PF below 1). C has too few trades to evaluate. The apparent combined D win rate is 9/13 (69.2%), but must not be presented as a validated win probability; it hides the negative later segment and is far below the pre-registered 100-trade initial review target.
 
 Decision: neither C nor D is accepted. Do not connect either to live AL signals. Do not tune parameters against Sep–Nov; that segment is already exposed and is exploratory only. The next valid evidence must come from a fresh, frozen forward period or a newly reserved chronological period that has not been inspected. This run still excludes verified XM commissions, swaps and actual bid/ask tick execution, so it cannot establish broker-net profitability.
+
+
+## Frozen forward validation added — 2026-12-01
+
+The isolated forward endpoint now also evaluates C and D from the same frozen boundary as the existing H1/H4 control:
+- Boundary: 2026-11-26 20:00 UTC.
+- Four result tracks: C and D, each at $0.10 and $0.20 per-side slippage.
+- Only completed H4 candles are eligible. H4 candles are assembled from four consecutive completed UTC H1 bars.
+- Minimum warmup: 100 completed H4 bars for both candidates; C additionally requires 101 completed D1 bars for ATR(100).
+- Entry proxy: next completed H4 open, adjusted by assumed half-spread and slippage.
+- Stop/target: frozen C/D definitions above; 1.5R target; maximum 72-hour hold.
+- An open trade is explicitly excluded from closed-trade performance. Candidate win probability is always UNAVAILABLE.
+- Trade sequence integrity checks reject overlapping/repeated or out-of-boundary trades.
+- API response labels the candidates research-only and reports assumed spread/slippage while marking commission and swap as unverified.
+
+The new engine is `lib/forward-candidate-engine.js`; it is invoked by `api/backtest.js?mode=forward`. Its sample is not permanently stored: Twelve Data's rolling history can eventually drop old candles. Do not treat the endpoint as a permanent trade journal. XM bid/ask tick history, commission, swap and actual fill parity are still outstanding, so even a positive provider-OHLC result would remain provisional.
+
+The latest GitHub Actions run for commit `f03bc0422b3d54c397ce54704d2d4f0d171c77d3` completed successfully: 134 tests passed, 0 failed. The Vercel preview deployment could not be refreshed because the Vercel account hit its 100-deployments-per-day API quota (retry window reported as 24 hours). The deployed preview therefore does not yet contain these final forward-candidate additions. No production deployment or live-signal integration was performed.
