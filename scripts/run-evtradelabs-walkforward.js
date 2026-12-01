@@ -82,7 +82,7 @@ function run(file, outputFile) {
   const periods = completedCalendarYears(candles);
   if (!periods.length) throw new Error("NO_COMPLETED_CALENDAR_YEAR_WITH_POST_PERIOD_DATA");
 
-  const fallbackSpreadUSD = 0.30;
+  const fallbackSpreadUSD = Number(process.env.QUANT_PRO_FALLBACK_SPREAD_USD || 0.30);
   const spreadMultipliers = [1.0, 1.5, 2.0];
   const slippages = [0.10, 0.20, 0.30, 0.50];
   const scenarios = spreadMultipliers.flatMap(spreadMultiplier => slippages.map(slippage => {
@@ -120,7 +120,7 @@ function run(file, outputFile) {
   const report = {
     report: "QUANT_PRO_FIXED_RULES_CALENDAR_YEAR_WALK_FORWARD",
     strategy: "CURRENT_H1_H4_EMA_MACD_ATR_RULES_UNCHANGED",
-    source: "EV Trading Labs OHLCV archive converted by convert-evtradelabs-xauusd.js",
+    source: process.env.QUANT_PRO_SOURCE_LABEL || "EV Trading Labs OHLCV archive converted by convert-evtradelabs-xauusd.js",
     sourceFile: path.basename(file),
     dataIsXM: false,
     candleCount: candles.length,
@@ -128,9 +128,10 @@ function run(file, outputFile) {
     firstCandle: new Date(candles[0].time).toISOString(),
     lastCandle: new Date(candles[candles.length - 1].time).toISOString(),
     periodPolicy: "FULL_CALENDAR_YEARS_ONLY; EACH_YEAR_HAS_PRIOR_WARMUP; NO_PARAMETER_OPTIMIZATION",
-    executionModel: "NEXT_H1_OPEN_PROXY; MID_OHLC; OBSERVED_H1_OPEN_SPREAD_SCALED_AT_1X_1.5X_2X; FALLBACK_SPREAD_0.30_USD_WHEN_MISSING; SLIPPAGE_PER_SIDE_STRESSED",
-    spreadSource: "Per-candle source-feed opening bid/ask spread when present; not XM execution spread and not intrabar-varying spread",
+    executionModel: process.env.QUANT_PRO_EXECUTION_MODEL || "NEXT_H1_OPEN_PROXY; MID_OHLC; OBSERVED_H1_OPEN_SPREAD_SCALED_AT_1X_1.5X_2X; FALLBACK_SPREAD_WHEN_MISSING; SLIPPAGE_PER_SIDE_STRESSED",
+    spreadSource: process.env.QUANT_PRO_SPREAD_SOURCE || "Per-candle source-feed opening bid/ask spread when present; not XM execution spread and not intrabar-varying spread",
     commissionIncluded: false,
+    sourceAttribution: process.env.QUANT_PRO_ATTRIBUTION || "EV Trading Labs",
     observedSpreadMultipliers: spreadMultipliers,
     fallbackSpreadUSD,
     slippageScenariosPerSideUSD: slippages,
