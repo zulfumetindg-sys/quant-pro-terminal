@@ -49,7 +49,7 @@ function rsi(values, period=14) {
 }
 function buildFeatureRows(candles,h4,indicators) {
   const close=candles.map(c=>c.close), rsi14=rsi(close);
-  const h4Close=h4.map(c=>c.close), h4Fast=engine.emaSeries(h4Close,8), h4Slow=comparison.loadEngine.emaSeries(h4Close,20);
+  const h4Close=h4.map(c=>c.close), h4Fast=engine.emaSeries(h4Close,8), h4Slow=engine.emaSeries(h4Close,20);
   const h4ByEnd=new Map(h4.map((c,i)=>[c.time+4*3600000,i]));
   let h4Index=-1;
   const rows=[];
