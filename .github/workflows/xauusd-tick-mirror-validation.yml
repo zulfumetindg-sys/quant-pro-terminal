@@ -19,6 +19,14 @@ jobs:
         run: python3 scripts/download-verify-xauusd-tick-mirror.py
       - name: Build true bid-ask H1 candles from validated ticks
         run: python3 scripts/build-xauusd-tick-h1-bars.py
+      - name: Run paired bid-ask execution backtest (research only)
+        run: >-
+          node scripts/run-dukascopy-xauusd-backtest.js
+          --bid data/tick-mirror/xauusd_bid_h1_2024_2025.csv
+          --ask data/tick-mirror/xauusd_ask_h1_2024_2025.csv
+          --slippage 0.10,0.20,0.30
+          --provider "validated public tick mirror"
+          --out reports/xauusd-paired-bid-ask-backtest.json
       - name: Publish tick data audit
         uses: actions/upload-artifact@v4
         with:
@@ -26,5 +34,5 @@ jobs:
           path: |
             reports/xauusd-tick-mirror-validation.json
             data/tick-mirror/xauusd_bid_ask_h1_2024_2025.csv
-            data/tick-mirror/xauusd_bid_ask_h4_2024_2025.csv
+            data/tick-mirror/xauusd_bid_ask_h4_2024_2025.csv\n            data/tick-mirror/xauusd_bid_h1_2024_2025.csv\n            data/tick-mirror/xauusd_ask_h1_2024_2025.csv\n            reports/xauusd-paired-bid-ask-backtest.json
           retention-days: 30
