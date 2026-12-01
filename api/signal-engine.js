@@ -6,6 +6,7 @@ const MARKET = "XAUUSD";
 
 const STOP_ATR = 1.5;
 const TARGET_R = 2.0;
+const MIN_NET_TARGET_R = 1.8;
 const MAX_ENTRY_DISTANCE_PERCENT = 0.10;
 const CACHE_TTL_MS = 60000;
 const MAX_QUOTE_AGE_MS = 180000;
@@ -397,6 +398,18 @@ function analyzeTrend(candles, fastPeriod, slowPeriod) {
   };
 }
 
+function getRiskRewardDisclosure() {
+  return {
+    grossRiskReward: `1:${TARGET_R.toFixed(1)}`,
+    grossRiskRewardBasis: "BEFORE_SPREAD_SLIPPAGE_AND_COMMISSION",
+    netRiskReward: null,
+    netRiskRewardStatus: "UNAVAILABLE_BROKER_EXECUTION_COSTS_NOT_VERIFIED",
+    minimumRequiredNetRiskReward: `1:${MIN_NET_TARGET_R.toFixed(1)}`,
+    tradeReady: false,
+    tradeReadinessReason: "XM_BID_ASK_SPREAD_SLIPPAGE_AND_COMMISSION_NOT_VERIFIED"
+  };
+}
+
 function createSignal(candles, h4Candles, currentPrice, d1Candles) {
   const h1 = analyzeTrend(candles, 20, 50);
   const h4 = analyzeTrend(h4Candles, 8, 20);
@@ -567,7 +580,8 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles) {
     stopATR: STOP_ATR,
     sl: Number(sl.toFixed(3)),
     tp: Number(tp.toFixed(3)),
-    riskReward: "1:2.0",
+    ...getRiskRewardDisclosure(),
+    riskReward: `1:${TARGET_R.toFixed(1)}`,
     riskRewardBasis: "GROSS_BEFORE_SPREAD_SLIPPAGE_AND_COMMISSION",
     entryModelWarning:
       "Giriş, Twelve Data quote yanıtındaki son 1 dakikalık mumun close fiyatıdır; gerçek zamanlı tick veya işlem yapılabilir bid/ask değildir. Spread, kayma ve komisyon dahil değildir. Mesafe, son tamamlanmış H1 kapanışına göredir."
@@ -637,7 +651,7 @@ module.exports = async function handler(req, res) {
     if (cachedPayload.quote?.status === "ok" &&
         Number.isFinite(quoteTime) && quoteAge >= 0 &&
         quoteAge <= MAX_QUOTE_AGE_MS) {
-      return res.status(200).json({ ...cachedPayload, cache: "HIT_30_SECONDS" });
+      return res.status(200).json({ ...cachedPayload, cache: "HIT_60_SECONDS" });
     }
     cachedPayload = null;
     cachedAt = 0;
@@ -799,4 +813,4 @@ module.exports = async function handler(req, res) {
 
 
 // Export pure functions for deterministic automated tests. The default export remains the Vercel handler.
-module.exports.__test = { parseTime, normalizeCandles, normalizeDailyCandles, aggregateDailyCandlesFromH1, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, analyzeDailyTrend, createSignal, getLatestQuote, getProviderMarketSession, checkLatestCompletedH4Freshness };
+module.exports.__test = { parseTime, normalizeCandles, normalizeDailyCandles, aggregateDailyCandlesFromH1, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, analyzeDailyTrend, createSignal, getLatestQuote, getProviderMarketSession, checkLatestCompletedH4Freshness, getRiskRewardDisclosure };
