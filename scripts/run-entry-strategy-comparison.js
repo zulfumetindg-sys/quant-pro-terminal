@@ -13,7 +13,8 @@ const PERIODS = [
   { name: "2022", start: "2022-01-01T00:00:00Z", end: "2023-01-01T00:00:00Z", partition: "DEVELOPMENT" },
   { name: "2023", start: "2023-01-01T00:00:00Z", end: "2024-01-01T00:00:00Z", partition: "DEVELOPMENT" },
   { name: "2024", start: "2024-01-01T00:00:00Z", end: "2025-01-01T00:00:00Z", partition: "FINAL_HOLDOUT" },
-  { name: "2025", start: "2025-01-01T00:00:00Z", end: "2026-01-01T00:00:00Z", partition: "FINAL_HOLDOUT" }
+  { name: "2025", start: "2025-01-01T00:00:00Z", end: "2026-01-01T00:00:00Z", partition: "FINAL_HOLDOUT" },
+  { name: "2026_YTD", start: "2026-01-01T00:00:00Z", end: "2026-10-02T00:00:00Z", partition: "UNSEEN_2026_HOLDOUT" }
 ];
 const STOP_ATR = 1.5;
 const TARGET_R = 2;
@@ -278,7 +279,7 @@ function run(file, outputFile) {
       const r=runOne(candles,h4,indicators,strategy,period,spreadUSD,slippage);
       return {year:period.name,partition:period.partition,status:r.status,metrics:r.metrics};
     });
-    for(const partition of ["DEVELOPMENT","FINAL_HOLDOUT"]) {
+    for(const partition of ["DEVELOPMENT","FINAL_HOLDOUT","UNSEEN_2026_HOLDOUT"]) {
       const years=yearly.filter(y=>y.partition===partition);
       const allTrades=years.flatMap(y=>{
         const period=PERIODS.find(p=>p.name===y.year);
@@ -300,8 +301,8 @@ function run(file, outputFile) {
     candleCount:candles.length,h4CandleCount:h4.length,
     firstCandle:new Date(candles[0].time).toISOString(),lastCandle:new Date(candles[candles.length-1].time).toISOString(),
     protocol:{
-      developmentYears:["2022","2023"],finalHoldoutYears:["2024","2025"],
-      holdoutUse:"FINAL_EVALUATION_ONLY; NO_PARAMETER_TUNING",
+      developmentYears:["2022","2023"],finalHoldoutYears:["2024","2025"],unseen2026Holdout:"2026-01-01 through 2026-10-01; evaluate once; no tuning",
+      holdoutUse:"2024-2025 previously inspected; 2026_YTD is a new unseen evaluation period; no parameter tuning on either",
       candidates:STRATEGIES,
       signalTiming:"COMPLETED_H1_CLOSE; ENTRY_NEXT_H1_OPEN",
       h4:"COMPLETED_H4_ONLY",d1:"NOT_USED",
