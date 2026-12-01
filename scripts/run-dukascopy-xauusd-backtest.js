@@ -69,12 +69,16 @@ function pairBidAsk(bidRows, askRows) {
   const missingRatio = (missingBid+missingAsk)/(bidRows.length+askRows.length);
   if (missingRatio > 0.001) throw new Error("BID_ASK_TIMESTAMP_MISMATCH:" + missingRatio.toFixed(6));
   const sorted=[...spreads].sort((a,b)=>a-b);
+  const prices=paired.map(x=>x.bid.close).sort((a,b)=>a-b);
+  const medianBidPrice=prices[Math.floor((prices.length-1)/2)];
+  if(medianBidPrice<1000||medianBidPrice>10000) throw new Error("XAUUSD_PRICE_SCALE_SUSPECTED:"+medianBidPrice);
   const q=p=>sorted[Math.min(sorted.length-1,Math.floor((sorted.length-1)*p))];
   return {
     paired,
     quality:{
       bidBars:bidRows.length,askBars:askRows.length,pairedBars:paired.length,
       missingBid,missingAsk,missingRatio:+missingRatio.toFixed(6),
+      medianBidPriceUSD:+medianBidPrice.toFixed(3),
       spreadUSD:{median:+q(.5).toFixed(4),p75:+q(.75).toFixed(4),p90:+q(.9).toFixed(4),p95:+q(.95).toFixed(4),max:+sorted.at(-1).toFixed(4)},
       firstBar:new Date(paired[0].time).toISOString(),
       lastBar:new Date(paired.at(-1).time).toISOString()
