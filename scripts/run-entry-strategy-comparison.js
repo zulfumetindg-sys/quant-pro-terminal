@@ -91,6 +91,51 @@ function metrics(trades) {
   };
 }
 
+
+function calculateTradeBid(candles, i, signal, slippage, maxIndex, forceCloseAtEnd, spreadUSD) {
+  const { side, atr } = signal;
+  const executionReference = candles[i + 1].open;
+  const riskDistance = Math.max(atr * STOP_ATR, Math.abs(executionReference) * 0.001);
+  // Source candles are BID OHLC: BUY opens at ASK (BID + full spread),
+  // SELL opens at BID. Closing a SELL pays ASK (BID + full spread).
+  const entry = side === "BUY"
+    ? executionReference + spreadUSD + slippage
+    : executionReference - slippage;
+  const sl = side === "BUY" ? entry - riskDistance : entry + riskDistance;
+  const tp = side === "BUY" ? entry + riskDistance * TARGET_R : entry - riskDistance * TARGET_R;
+  const maxHoldTime = candles[i].time + 3600000 + MAX_HOLD_HOURS * 3600000;
+  for (let j = i + 1; j <= maxIndex; j++) {
+    const candle = candles[j];
+    const hitSL = side === "BUY" ? candle.low <= sl : candle.high + spreadUSD >= sl;
+    const hitTP = side === "BUY" ? candle.high >= tp : candle.low + spreadUSD <= tp;
+    let exit = null, exitReason = null;
+    if (hitSL) {
+      const openingExit = side === "BUY" ? candle.open : candle.open + spreadUSD;
+      const gapped = side === "BUY" ? openingExit <= sl : openingExit >= sl;
+      exit = gapped
+        ? (side === "BUY" ? openingExit - slippage : openingExit + slippage)
+        : (side === "BUY" ? sl - slippage : sl + slippage);
+      exitReason = "STOP_LOSS";
+    } else if (hitTP) {
+      exit = side === "BUY" ? tp - slippage : tp + slippage;
+      exitReason = "TAKE_PROFIT";
+    } else if (candle.time + 3600000 >= maxHoldTime || (forceCloseAtEnd && j === maxIndex)) {
+      exit = side === "BUY" ? candle.close - slippage : candle.close + spreadUSD + slippage;
+      exitReason = "TIME_EXIT";
+    }
+    if (exit === null) continue;
+    const profit = side === "BUY" ? exit - entry : entry - exit;
+    return {
+      side, entryReference: executionReference, entry, stopLoss: sl, takeProfit: tp,
+      exit, exitTime: new Date(candle.time + 3600000).toISOString(), exitReason,
+      entrySpreadUSD: side === "BUY" ? spreadUSD : 0,
+      exitSpreadUSD: side === "SELL" ? spreadUSD : 0,
+      netR: +((profit / riskDistance).toFixed(3)), exitIndex: j
+    };
+  }
+  return { open: true, side, entry, stopLoss: sl, takeProfit: tp, status: "OPEN_NOT_COUNTED" };
+}
+
 function runOne(candles, h4, indicators, strategy, period, spreadUSD, slippage) {
   const start=Date.parse(period.start), end=Date.parse(period.end);
   const warm= candles.filter(c=>c.time+3600000<=start);
@@ -113,7 +158,7 @@ function runOne(candles, h4, indicators, strategy, period, spreadUSD, slippage) 
     if(closeTime<=start || closeTime>=end) { i++; continue; }
     const signal=strategySignal(candles,h4,indicators,i,h4Index,strategy);
     if(!signal) { i++; continue; }
-    const trade=engine.calculateTrade(candles,i,signal,slippage,lastIndex,true,spreadUSD,1);
+    const trade=calculateTradeBid(candles,i,signal,slippage,lastIndex,true,spreadUSD);
     if(trade.open) { i++; continue; }
     const exitIndex=trade.exitIndex; delete trade.exitIndex;
     trades.push(trade); i=Math.max(i+1,exitIndex+1);
@@ -154,7 +199,7 @@ function run(file, outputFile) {
       h4:"COMPLETED_H4_ONLY",d1:"NOT_USED",
       stop:"ATR14 x 1.5",target:"2R",maxHoldingHours:MAX_HOLD_HOURS,
       maxEntryDistancePercent:MAX_ENTRY_DISTANCE_PERCENT,
-      costModel:"FIXED_TOTAL_SPREAD_0.50_USD; SLIPPAGE_PER_SIDE_0.10_0.20_0.30_USD",
+      costModel:"FIXED_TOTAL_SPREAD_0.50_USD; DIRECTIONAL_BID_ASK; SLIPPAGE_PER_SIDE_0.10_0.20_0.30_USD",
       commissionIncluded:false,xmExecutionParityVerified:false,
       caveat:"Candidate comparison is exploratory. The 2024-2025 baseline has been previously inspected; candidate holdout results are not used to tune these fixed rules."
     },
@@ -169,4 +214,4 @@ function run(file, outputFile) {
   return report;
 }
 if(require.main===module) run(process.argv[2]||"/tmp/XAUUSD_secondary_h1.csv",process.argv[3]||"reports/entry-strategy-comparison.json");
-module.exports={STRATEGIES,PERIODS,strategySignal,metrics,runOne,run};
+module.exports={STRATEGIES,PERIODS,strategySignal,calculateTradeBid,metrics,runOne,run};
