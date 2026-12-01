@@ -270,7 +270,7 @@ function calculateTrade(candles, i, signal, slippage, maxIndex, forceCloseAtEnd,
   const safeSpreadMultiplier = Number.isFinite(spreadMultiplier) && spreadMultiplier >= 0
     ? spreadMultiplier : 1;
   const halfSpreadAt = candle => Number.isFinite(candle.spreadUSD) && candle.spreadUSD >= 0
-    ? candle.spreadUSD * safeSpreadMultiplier / 2 : fallbackHalfSpread;
+    ? candle.spreadUSD * safeSpreadMultiplier / 2 : fallbackHalfSpread * safeSpreadMultiplier;
   const { side, atr } = signal;
 
   // Signal is confirmed at candle i close; execution is modeled at
