@@ -26,7 +26,7 @@ test("aggregate metrics use chronological net R and count losses", () => {
   const result = aggregateTrades(trades);
   assert.equal(result.trades, 4);
   assert.equal(result.winRatePercent, 50);
-  assert.equal(result.profitFactor, 1);
+  assert.equal(result.profitFactor, 2);
   assert.equal(result.netR, 2);
   assert.equal(result.expectancyR, 0.5);
   assert.equal(result.longestConsecutiveLosses, 2);
