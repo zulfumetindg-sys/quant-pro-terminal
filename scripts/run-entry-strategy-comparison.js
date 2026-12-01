@@ -57,15 +57,13 @@ function strategySignal(candles, h4, indicators, i, h4Index, strategy) {
     const candle = candles[i];
     const hour = new Date(candle.time).getUTCHours();
     if (hour < 6 || hour > 9) return null;
-    const day = new Date(candle.time).toISOString().slice(0, 10);
-    const asia = candles.filter(c =>
-      new Date(c.time).toISOString().slice(0, 10) === day &&
-      new Date(c.time).getUTCHours() >= 0 &&
-      new Date(c.time).getUTCHours() <= 5
-    );
+    const dayStartIndex = i - hour;
+    const asia = candles.slice(dayStartIndex, dayStartIndex + 6);
     if (asia.length !== 6) return null;
+    const day = new Date(candle.time).toISOString().slice(0, 10);
     for (let h = 0; h < 6; h++) {
-      if (new Date(asia[h].time).getUTCHours() !== h) return null;
+      const expected = new Date(day + "T00:00:00Z").getTime() + h * 3600000;
+      if (asia[h].time !== expected) return null;
     }
     const rangeHigh = Math.max(...asia.map(c => c.high));
     const rangeLow = Math.min(...asia.map(c => c.low));
