@@ -216,7 +216,7 @@ function parseArgs(argv){
     else if(argv[i]==="--provider")out.provider=argv[++i];
     else throw new Error("UNKNOWN_ARGUMENT:"+argv[i]);
   }
-  if(!out.bidFile||!out.askFile)throw new Error("USAGE: node scripts/run-dukascopy-xauusd-backtest.js --bid <bid.csv> --ask <ask.csv> [--slippage 0.10,0.20,0.30] [--provider "feed name"] [--out report.json]");
+  if(!out.bidFile||!out.askFile)throw new Error("USAGE: node scripts/run-dukascopy-xauusd-backtest.js --bid <bid.csv> --ask <ask.csv> [--slippage 0.10,0.20,0.30] [--provider feed-name] [--out report.json]");
   return out;
 }
 
