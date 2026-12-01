@@ -29,13 +29,13 @@ module.exports = async function handler(req,res) {
           period:period.name,message:body.message||"Twelve Data verisi alınamadı."});
       }
       for(const candle of normalizeHistoricalCandles(body.values)) {
-        const time=Date.parse(candle.datetime);
+        const time=candle.time;
         map.set(time,candle);
       }
     }
-    const candles=[...map.values()].sort((a,b)=>Date.parse(a.datetime)-Date.parse(b.datetime));
+    const candles=[...map.values()].sort((a,b)=>a.time-b.time);
     if(candles.length<500) return res.status(422).json({ok:false,error:"INSUFFICIENT_HISTORY",candleCount:candles.length});
-    const result=runComparison(candles.map(c=>({...c,time:Date.parse(c.datetime)})));
+    const result=runComparison(candles);
     return res.status(200).json({ok:true,schemaVersion:1,...result,
       walkForwardProtocol:{
         developmentPeriods:["MAYIS_HAZIRAN","TEMMUZ_AGUSTOS"],
