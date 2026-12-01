@@ -86,6 +86,8 @@ function renderSignal(signal) {
     '<div><small>Stop loss</small><b>' + fmt(signal.sl) + '</b></div>' +
     '<div><small>Take profit</small><b>' + fmt(signal.tp) + '</b></div>' +
     '<div><small>Brüt risk / getiri (maliyet öncesi)</small><b>' + esc(signal.riskReward || "—") + '</b></div>' +
+    '<div><small>Net risk / getiri (XM maliyetleri sonrası)</small><b>' + esc(signal.netRiskReward || "UNAVAILABLE") + '</b></div>' +
+    '<div><small>Minimum net hedef</small><b>' + esc(signal.minimumRequiredNetRiskReward || "1:1.8") + '</b></div>' +
     '<div><small>Son tamamlanmış H1 kapanışına mesafe</small><b>' + (signal.entryDistancePercent == null ? "—" : esc(signal.entryDistancePercent) + "%") + '</b></div>' +
     '<div><small>Geçmiş kazanma oranı</small><b>' + esc(signal.historicalWinProbability || "UNAVAILABLE") + '</b></div>' +
     '<div><small>EMA yön teyidi · H1 / H4</small><b>' + trend(signal.h1Trend) + ' / ' + trend(signal.h4Trend) + '</b></div>' +
