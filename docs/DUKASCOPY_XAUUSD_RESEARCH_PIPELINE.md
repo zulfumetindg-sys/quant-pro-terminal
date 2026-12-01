@@ -27,6 +27,9 @@ The generated files are normally named like `xauusd-h1-bid-...` and `xauusd-h1-a
 
 ## Run the research backtest
 
+A one-click GitHub Actions workflow is also available on the research branch: open **Actions → QUANT PRO Dukascopy XAUUSD bid ask validation → Run workflow**. Choose the UTC date range and slippage scenarios. It downloads the paired H1 bid/ask files, runs the same local script, and stores both the raw CSV files and JSON report as a 30-day artifact. The workflow is manual only; it does not run on every push.
+
+
 ```bash
 node scripts/run-dukascopy-xauusd-backtest.js \
   --bid download/xauusd-h1-bid-2021-01-01-2026-12-01.csv \
