@@ -6,6 +6,8 @@ from datetime import datetime, timezone
 ROOT="data/tick-mirror"
 OUT="data/tick-mirror/xauusd_bid_ask_h1_2024_2025.csv"
 OUT_H4="data/tick-mirror/xauusd_bid_ask_h4_2024_2025.csv"
+OUT_BID="data/tick-mirror/xauusd_bid_h1_2024_2025.csv"
+OUT_ASK="data/tick-mirror/xauusd_ask_h1_2024_2025.csv"
 def parse_ts(value):
     value=value.strip()
     if value.isdigit():
@@ -42,6 +44,15 @@ with open(OUT,"w",newline="",encoding="utf-8") as f:
         w.writerow([datetime.fromtimestamp(hour*3600,timezone.utc).isoformat().replace("+00:00","Z"),*b])
 print(f"H1_BID_ASK_BARS={len(bars)}")
 print(f"OUTPUT={OUT}")
+
+# Emit standard OHLC CSVs consumed by the paired-side execution backtester.
+for filename, offset in ((OUT_BID, 0), (OUT_ASK, 4)):
+    with open(filename, "w", newline="", encoding="utf-8") as f:
+        w=csv.writer(f); w.writerow(["timestamp","open","high","low","close","volume"])
+        for hour,b in sorted(bars.items()):
+            q=b[offset:offset+4]
+            w.writerow([datetime.fromtimestamp(hour*3600,timezone.utc).isoformat().replace("+00:00","Z"),*q,b[8]])
+    print(f"OUTPUT={filename}")
 
 # Aggregate only complete UTC-aligned groups of four H1 bars; never fill missing hours.
 h4={}
