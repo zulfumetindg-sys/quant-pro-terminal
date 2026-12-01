@@ -12,7 +12,7 @@ module.exports = async function handler(req,res) {
   try {
     const map=new Map();
     for(const period of PERIODS) {
-      const start=Date.parse(period.start)-30*86400000;
+      const start=Date.parse(period.start)-60*86400000;
       const end=Date.parse(period.end);
       const fmt=t=>new Date(t).toISOString().slice(0,19).replace("T"," ");
       const url=new URL("https://api.twelvedata.com/time_series");
