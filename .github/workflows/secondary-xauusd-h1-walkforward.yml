@@ -21,6 +21,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Download paired Dukascopy XAUUSD H1 BID and ASK candles
+        run: |
+          mkdir -p data/dukascopy
+          npx --yes dukascopy-node@1.51.1 -i xauusd -from 2022-01-01 -to 2026-10-01 -t h1 -p bid -f csv -dir data/dukascopy -fn xauusd-h1-bid --cache --retries 3 --batch-pause 1500
+          npx --yes dukascopy-node@1.51.1 -i xauusd -from 2022-01-01 -to 2026-10-01 -t h1 -p ask -f csv -dir data/dukascopy -fn xauusd-h1-ask --cache --retries 3 --batch-pause 1500
+      - name: Audit paired BID ASK timestamps and observed open-close spreads
+        run: node scripts/audit-dukascopy-xauusd-paired.js data/dukascopy/xauusd-h1-bid.csv data/dukascopy/xauusd-h1-ask.csv reports/dukascopy-xauusd-paired-h1-audit.json
       - name: Download independently published XAUUSD H1 dataset
         run: |
           mkdir -p data/secondary
