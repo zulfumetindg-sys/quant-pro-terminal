@@ -62,12 +62,6 @@ jobs:
         with:
           name: secondary-xauusd-h1-walkforward
           path: |
-            reports/secondary-xauusd-h1-conversion.json
-            reports/secondary-xauusd-h1-diagnostics.json
-            reports/secondary-xauusd-h1-walkforward.json
-            reports/entry-strategy-comparison.json
-            reports/xauusd-liquidity-sweep-development.json
-            reports/xauusd-m15-liquidity-sweep-development.json
-            reports/xauusd-volatility-compression-development.json
+            reports/*.json
           if-no-files-found: error
           retention-days: 30
