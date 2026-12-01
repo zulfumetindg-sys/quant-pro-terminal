@@ -37,7 +37,7 @@ function loadCandles(file) {
 }
 
 function strategySignal(candles, h4, indicators, i, h4Index, strategy) {
-  if (strategy === "BASELINE_EMA_MACD" || strategy.startsWith("EMA_STRENGTH_") || strategy.startsWith("H4_STRENGTH_") || strategy === "MACD_ZERO_CROSS") {
+  if (strategy === "BASELINE_EMA_MACD" || strategy.startsWith("EMA_STRENGTH_") || strategy.startsWith("H4_STRENGTH_") || strategy.startsWith("H1_ADX_") || strategy.startsWith("H4_ADX_") || strategy === "MACD_ZERO_CROSS") {
     const signal = engine.getSignal(candles, h4, indicators, i, h4Index, {
       includeDiagnostics: strategy !== "BASELINE_EMA_MACD"
     });
@@ -51,6 +51,16 @@ function strategySignal(candles, h4, indicators, i, h4Index, strategy) {
     if (strategy.startsWith("H4_STRENGTH_")) {
       const threshold = Number(strategy.slice("H4_STRENGTH_".length));
       const strength = signal.trendDiagnostics?.h4EmaSpreadPercent;
+      return Number.isFinite(threshold) && Number.isFinite(strength) && strength >= threshold ? signal : null;
+    }
+    if (strategy.startsWith("H1_ADX_")) {
+      const threshold = Number(strategy.slice("H1_ADX_".length));
+      const strength = indicators.adx14?.[i];
+      return Number.isFinite(threshold) && Number.isFinite(strength) && strength >= threshold ? signal : null;
+    }
+    if (strategy.startsWith("H4_ADX_")) {
+      const threshold = Number(strategy.slice("H4_ADX_".length));
+      const strength = indicators.h4Adx14?.[h4Index];
       return Number.isFinite(threshold) && Number.isFinite(strength) && strength >= threshold ? signal : null;
     }
     const threshold = Number(strategy.slice("EMA_STRENGTH_".length));
@@ -359,4 +369,4 @@ function run(file, outputFile) {
   return report;
 }
 if(require.main===module) run(process.argv[2]||"/tmp/XAUUSD_secondary_h1.csv",process.argv[3]||"reports/entry-strategy-comparison.json");
-module.exports={STRATEGIES,PERIODS,strategySignal,calculateTradeBid,metrics,blockBootstrapExpectancyCI,runOne,run};
+module.exports={STRATEGIES,PERIODS,loadCandles,strategySignal,calculateTradeBid,metrics,blockBootstrapExpectancyCI,runOne,run};
