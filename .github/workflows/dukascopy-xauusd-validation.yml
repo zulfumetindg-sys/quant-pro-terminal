@@ -62,24 +62,65 @@ jobs:
             --cache-dir /tmp/dukascopy-probe --price-divisor 100 \
             --probe --probe-ticks 3 --workers 1 --connect-timeout 15 \
             --read-timeout 90 --retries 3
-      - name: Download direct Dukascopy XAUUSD tick data and export paired H1 bid ask
+      - name: Download Dukascopy data in resumable monthly chunks
         run: |
-          mkdir -p /tmp/dukascopy
-          tradedesk-md-export --source dukascopy --symbols XAUUSD \
-            --from "$DATE_FROM" --to "$DATE_TO" --resample 1H \
-            --out /tmp/dukascopy --cache-dir /tmp/dukascopy-cache \
-            --price-divisor 100 --workers 1 --connect-timeout 15 \
-            --read-timeout 90 --retries 5
+          mkdir -p /tmp/dukascopy/chunks /tmp/dukascopy/combined
+          cursor="$DATE_FROM"
+          while [[ "$cursor" < "$DATE_TO" || "$cursor" == "$DATE_TO" ]]; do
+            month_end="$(date -u -d "$cursor +1 month -1 day" +%F)"
+            if [[ "$month_end" > "$DATE_TO" ]]; then month_end="$DATE_TO"; fi
+            chunk_dir="/tmp/dukascopy/chunks/$cursor"
+            mkdir -p "$chunk_dir"
+            echo "Downloading XAUUSD $cursor through $month_end"
+            tradedesk-md-export --source dukascopy --symbols XAUUSD \
+              --from "$cursor" --to "$month_end" --resample 1H \
+              --out "$chunk_dir" --cache-dir /tmp/dukascopy-cache \
+              --price-divisor 100 --workers 1 --connect-timeout 15 \
+              --read-timeout 90 --retries 5
+            bid="$(find "$chunk_dir" -type f -iname '*_bid.csv' | head -n 1)"
+            ask="$(find "$chunk_dir" -type f -iname '*_ask.csv' | head -n 1)"
+            test -n "$bid" && test -n "$ask"
+            cursor="$(date -u -d "$month_end +1 day" +%F)"
+          done
+      - name: Combine monthly bid ask files without duplicate headers
+        run: |
+          python - <<'PY'
+          import csv, glob, os
+          root = "/tmp/dukascopy/chunks"
+          for side in ("bid", "ask"):
+              paths = sorted(glob.glob(root + "/**/*_" + side + ".csv", recursive=True))
+              if not paths:
+                  raise SystemExit(f"No {side} CSV chunks found")
+              out = "/tmp/dukascopy/combined/xauusd_" + side + ".csv"
+              header = None
+              rows = {}
+              for path in paths:
+                  with open(path, newline="") as f:
+                      reader = csv.DictReader(f)
+                      if not reader.fieldnames:
+                          raise SystemExit(f"Missing CSV header: {path}")
+                      if header is None:
+                          header = reader.fieldnames
+                      elif reader.fieldnames != header:
+                          raise SystemExit(f"CSV schema mismatch: {path}")
+                      for row in reader:
+                          stamp = row.get("timestamp") or row.get("time") or row.get("datetime")
+                          if not stamp:
+                              raise SystemExit(f"No timestamp column in {path}")
+                          rows[stamp] = row
+              with open(out, "w", newline="") as f:
+                  writer = csv.DictWriter(f, fieldnames=header)
+                  writer.writeheader()
+                  for stamp in sorted(rows):
+                      writer.writerow(rows[stamp])
+              print(f"{side}: {len(rows)} unique hourly rows from {len(paths)} chunks")
+          PY
       - name: Run paired bid ask research backtest
         env:
           SLIPPAGE_INPUT: ${{ inputs.slippage }}
         run: |
           SLIPPAGE="${SLIPPAGE_INPUT:-0.10,0.20,0.30}"
-          BID_FILE="$(find /tmp/dukascopy -maxdepth 1 -type f -iname '*_bid.csv' | head -n 1)"
-          ASK_FILE="$(find /tmp/dukascopy -maxdepth 1 -type f -iname '*_ask.csv' | head -n 1)"
-          test -n "$BID_FILE"
-          test -n "$ASK_FILE"
-          node scripts/run-dukascopy-xauusd-backtest.js --bid "$BID_FILE" --ask "$ASK_FILE" --slippage "$SLIPPAGE" --out /tmp/dukascopy-xauusd-report.json
+          node scripts/run-dukascopy-xauusd-backtest.js --bid /tmp/dukascopy/combined/xauusd_bid.csv --ask /tmp/dukascopy/combined/xauusd_ask.csv --slippage "$SLIPPAGE" --out /tmp/dukascopy-xauusd-report.json
       - name: Upload reproducible backtest report
         uses: actions/upload-artifact@v4
         with:
