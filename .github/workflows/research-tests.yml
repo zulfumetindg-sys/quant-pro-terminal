@@ -18,3 +18,30 @@ jobs:
           node-version: 20
       - run: npm install --ignore-scripts
       - run: npm test
+
+  entry-strategy-research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Download and verify independent XAUUSD H1 source
+        run: |
+          mkdir -p data/secondary
+          curl --fail --location --retry 3 --retry-delay 2 https://raw.githubusercontent.com/sepaulresearch/market-datasets/main/data/xauusd/xauusd_raw_spread_h1.csv --output data/secondary/xauusd_raw_spread_h1.csv
+          echo "50e80d0cc3639cfb2e7170d887d8529d39bfadb15f0c86b7c03441748a29ac1c  data/secondary/xauusd_raw_spread_h1.csv" | sha256sum --check
+      - name: Convert and audit dataset
+        run: node scripts/convert-secondary-xauusd-h1.js data/secondary/xauusd_raw_spread_h1.csv /tmp/XAUUSD_secondary_h1.csv reports/secondary-xauusd-h1-conversion.json
+      - name: Run predeclared strategy comparison
+        run: node scripts/run-entry-strategy-comparison.js /tmp/XAUUSD_secondary_h1.csv reports/entry-strategy-comparison.json
+      - name: Upload comparison report
+        uses: actions/upload-artifact@v4
+        with:
+          name: xauusd-entry-strategy-comparison
+          path: |
+            reports/secondary-xauusd-h1-conversion.json
+            reports/entry-strategy-comparison.json
+          if-no-files-found: error
+          retention-days: 30
