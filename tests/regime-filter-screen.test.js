@@ -2,6 +2,7 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const {THRESHOLDS,H4_THRESHOLDS,DEV_PERIODS}=require("../scripts/run-regime-filter-screen");
+const {THRESHOLDS:ADX_THRESHOLDS,DEVELOPMENT:ADX_DEVELOPMENT,adxSeries}=require("../scripts/run-adx-regime-screen");
 const {strategySignal}=require("../scripts/run-entry-strategy-comparison");
 
 test("regime screen is a fixed development-only threshold grid",()=>{
@@ -10,6 +11,21 @@ test("regime screen is a fixed development-only threshold grid",()=>{
  assert.equal(DEV_PERIODS.some(p=>p.partition==="FINAL_HOLDOUT"),false);
 });
 
+
+
+test("ADX screen uses a fixed grid and development years only",()=>{
+ assert.deepEqual(ADX_THRESHOLDS,[10,15,20,25,30,35]);
+ assert.deepEqual(ADX_DEVELOPMENT.map(p=>p.name),["2022","2023"]);
+});
+
+test("Wilder ADX becomes high on a persistent one-directional trend",()=>{
+ const candles=Array.from({length:50},(_,i)=>({
+  time:i*3600000,open:100+i,high:101+i,low:99+i,close:100.5+i
+ }));
+ const values=adxSeries(candles,14);
+ assert.equal(values.slice(0,27).every(v=>v===null),true);
+ assert.ok(values[49]>90 && values[49]<=100);
+});
 
 test("H4 strength candidate filters using completed H4 EMA separation percent",()=>{
  const candles=Array.from({length:24},(_,i)=>({time:i*3600000,open:120,high:121,low:119,close:120}));
