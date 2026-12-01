@@ -876,8 +876,9 @@ module.exports = async function handler(req, res) {
         ok: true, schemaVersion: 1, ...comparison,
         walkForwardProtocol: {
           developmentPeriods: ["MAYIS_HAZIRAN", "TEMMUZ_AGUSTOS"],
-          untouchedHoldoutPeriod: "EYLUL_KASIM",
-          note: "Parametre optimizasyonu yapılmaz. Son dönem önceden tanımlı kurallar için holdout olarak raporlanır. Sonuçlara bakıp eşik değiştirilirse bağımsız holdout niteliği kaybolur."
+          previouslyViewedPeriod: "EYLUL_KASIM",
+          holdoutStatus: "NO_LONGER_UNTOUCHED",
+          note: "Parametre optimizasyonu yapılmaz. Eylül-Kasım dönemi ilk aday sonuçlarıyla daha önce görüntülendi. Bu tarihten sonraki model varyantları keşif amaçlıdır; dönem artık bağımsız holdout değildir."
         },
         generatedAt: new Date().toISOString()
       });
