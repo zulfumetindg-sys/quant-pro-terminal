@@ -24,57 +24,6 @@ function candles(count=24*70) {
 }
 
 
-test("H4 Bollinger candidate only accepts a completed London-session upside breakout with expanded D1 ATR",()=>{
-  const start=Date.UTC(2026,0,1,8), h4=[];
-  for(let i=0;i<121;i++){
-    const time=start+i*4*3600000, close=i===120?2020:2000;
-    h4.push({time,end:time+4*3600000,open:2000,high:i===120?2021:2001,
-      low:i===120?1999:1999,close});
-  }
-  const d1=[]; let p=2000;
-  for(let i=0;i<121;i++){
-    const range=i>=108?8:2, time=Date.UTC(2026,0,1)+i*86400000;
-    d1.push({time,end:time+86400000,open:p,high:p+range/2,low:p-range/2,close:p});
-  }
-  const result=engine.h4BollingerSignal(h4,d1,120,120);
-  assert.equal(result.gate,null);
-  assert.equal(result.signal.side,"BUY");
-  assert.ok(result.signal.stop<h4[120].low);
-});
-
-test("H4 Bollinger candidate blocks missing D1 ATR100 history and non-London signals",()=>{
-  const start=Date.UTC(2026,0,1,20), h4=[];
-  for(let i=0;i<121;i++){
-    const time=start+i*4*3600000, close=i===120?2020:2000;
-    h4.push({time,end:time+4*3600000,open:2000,high:close+1,low:1999,close});
-  }
-  const d1=[]; for(let i=0;i<121;i++){const time=Date.UTC(2026,0,1)+i*86400000;d1.push({time,end:time+86400000,open:2000,high:2001,low:1999,close:2000});}
-  assert.equal(engine.h4BollingerSignal(h4,d1,120,80).gate,"D1_ATR100_WARMUP");
-  assert.equal(engine.h4BollingerSignal(h4,d1,120,120).gate,"D1_VOLATILITY_NOT_EXPANDED");
-});
-
-test("rolling ATR and Bollinger calculations have explicit warmup",()=>{
-  const bars=Array.from({length:25},(_,i)=>({open:100,high:101,low:99,close:100+i*0.1}));
-  assert.equal(engine.rollingAtr(bars,14)[13],null);
-  assert.ok(Number.isFinite(engine.rollingAtr(bars,14)[14]));
-  assert.equal(engine.bollingerAt(bars,18),null);
-  assert.ok(engine.bollingerAt(bars,19).upper>engine.bollingerAt(bars,19).middle);
-});
-
-
-test("H4 Bollinger volatility filter uses only the prior 50 ATR values and has a warmup gate",()=>{
-  const start=Date.UTC(2026,0,1,20), h4=[];
-  for(let i=0;i<121;i++){
-    const time=start+i*4*3600000, close=i===120?2020:2000;
-    h4.push({time,end:time+4*3600000,open:2000,high:close+1,low:1999,close});
-  }
-  const atr=Array(121).fill(2); atr[120]=4;
-  const result=engine.h4BollingerSignal(h4,[],120,-1,{h4Atr14:atr},"H4_ATR14_GT_MEDIAN50");
-  assert.equal(result.gate,null);
-  assert.equal(result.signal.side,"BUY");
-  assert.equal(engine.h4BollingerSignal(h4,[],63,-1,{h4Atr14:atr},"H4_ATR14_GT_MEDIAN50").gate,"H4_ATR50_WARMUP");
-});
-
 test("D1 aggregation uses completed UTC-day buckets and correct OHLC",()=>{
   const h1=candles();
   const d1=engine.aggregateD1(h1);
@@ -105,10 +54,10 @@ test("metrics include expectancy, profit factor, drawdown and losing streak",()=
   assert.equal(m.exitReasons.timeExit,5);
 });
 
-test("comparison exposes seven fixed strategy variants and both cost stresses",()=>{
+test("comparison exposes five fixed H1/H4 strategy variants and both cost stresses",()=>{
   const result=engine.runComparison(candles());
-  assert.equal(result.strategySet.length,7);
-  assert.ok(result.results.length>=7*3*2);
+  assert.equal(result.strategySet.length,5);
+  assert.equal(result.results.length,5*3*2);
   assert.equal(result.executionStatus,"RESEARCH_ONLY_NOT_TRADE_READY");
   assert.ok(result.results.every(x=>x.slippagePerSideUSD===0.1||x.slippagePerSideUSD===0.2));
 });
@@ -138,7 +87,7 @@ test("pullback model rejects a trend candle that never touched EMA20",()=>{
   assert.equal(result.gate,"PULLBACK_NOT_TOUCHED");
 });
 
-test("comparison API mode returns seven models across three periods without changing the live route",async()=>{
+test("comparison API mode returns five H1/H4 models across three periods without changing the live route",async()=>{
   const handler=require("../api/backtest");
   const values=[];
   const start=Date.UTC(2026,1,1);
@@ -164,8 +113,8 @@ test("comparison API mode returns seven models across three periods without chan
     if(oldKey===undefined) delete process.env.TWELVE_DATA_API_KEY; else process.env.TWELVE_DATA_API_KEY=oldKey;
   }
   assert.equal(response.code,200);
-  assert.equal(response.body.results.length,42);
-  assert.equal(response.body.strategySet.length,7);
+  assert.equal(response.body.results.length,30);
+  assert.equal(response.body.strategySet.length,5);
   assert.equal(response.body.walkForwardProtocol.previouslyViewedPeriod,"EYLUL_KASIM");
   assert.equal(response.body.executionStatus,"RESEARCH_ONLY_NOT_TRADE_READY");
 });
