@@ -96,8 +96,14 @@ async function buildSignal(key) {
   const quoteTime=Number(quote.last_quote_at||quote.timestamp)*1000;
   const quoteAge=Date.now()-quoteTime;
   const price=Number(quote.close);
-  const h1t=trend(h1,20,50,true);
+  const h1t=trend(h1,20,50,false);
   const h4t=trend(h4,8,20,false);
+  const priorH1=h1.slice(-21,-1);
+  const priorHigh=priorH1.length===20?Math.max(...priorH1.map(c=>c.high)):null;
+  const priorLow=priorH1.length===20?Math.min(...priorH1.map(c=>c.low)):null;
+  const lastH1=h1.at(-1);
+  const breakoutConfirmed=h1t.direction==="BUY"?lastH1.close>priorHigh:
+    h1t.direction==="SELL"?lastH1.close<priorLow:false;
   const hist=macdHistogram(h1);
   const volatility=atr(h1);
   const base={
@@ -106,14 +112,16 @@ async function buildSignal(key) {
     quoteTime:Number.isFinite(quoteTime)?new Date(quoteTime).toISOString():null,
     quoteAgeSeconds:Number.isFinite(quoteAge)?Math.floor(quoteAge/1000):null,
     h1Trend:h1t.direction,h4Trend:h4t.direction,
+    breakoutHigh:priorHigh,breakoutLow:priorLow,breakoutConfirmed,
     h1LastCandle:h1.at(-1).datetime,h4LastCandle:h4.at(-1).datetime,
     h1Candles:h1.length,h4Candles:h4.length,
     macdHistogram:Number.isFinite(hist)?Number(hist.toFixed(5)):null,
     atr14:Number.isFinite(volatility)?Number(volatility.toFixed(3)):null,
     historicalBacktest:{
-      period:"2024–2026 YTD",trades:803,winRatePercent:36.24,netR:46.70,
-      source:"Dukascopy USATECHIDXUSD NAS100 proxy",
-      note:"Sıfır spread/kayma/komisyon varsayımı; Twelve Data canlı sembolüyle aynı fiyat akışı değildir."
+      period:"2024–2026 YTD",trades:443,winRatePercent:39.73,profitFactor:1.278,netR:73.84,
+      source:"Dukascopy USATECHIDXUSD NAS100 proxy · BREAKOUT_20_H1",
+      recent2026:{trades:147,winRatePercent:36.05,profitFactor:1.073,netR:6.84,maxDrawdownR:18},
+      note:"Sıfır spread/kayma/komisyon varsayımı; Twelve Data canlı sembolüyle aynı fiyat akışı değildir. Canlı sinyal olasılığı değildir."
     },
     generatedAt:new Date().toISOString(),
     status:"WAIT",reason:"SETUP_NOT_CONFIRMED"
@@ -128,6 +136,7 @@ async function buildSignal(key) {
     return {...base,reason:"INDICATOR_DATA_UNAVAILABLE"};
   if(h1t.direction==="WAIT"||h1t.direction!==h4t.direction)
     return {...base,reason:"H1_H4_NOT_ALIGNED"};
+  if(!breakoutConfirmed)return {...base,reason:"BREAKOUT_NOT_CONFIRMED"};
   if((h1t.direction==="BUY"&&hist<=0)||(h1t.direction==="SELL"&&hist>=0))
     return {...base,reason:"MACD_NOT_CONFIRMED"};
   const entryDistancePercent=Math.abs(price-h1t.close)/Math.abs(h1t.close)*100;
@@ -154,7 +163,7 @@ module.exports=async function handler(req,res){
   if(!key)return res.status(503).json({ok:false,error:"TWELVE_DATA_API_KEY_MISSING"});
   try{
     const signal=await buildSignal(key);
-    const payload={ok:true,engine:"QUANT PRO NAS100 H1/H4 MACD V1",mode:"SIGNALS_ONLY",...signal};
+    const payload={ok:true,engine:"QUANT PRO NAS100 H1/H4 BREAKOUT MACD V2",mode:"SIGNALS_ONLY",...signal};
     cached=payload;cachedAt=Date.now();
     return res.status(200).json(payload);
   }catch(error){
