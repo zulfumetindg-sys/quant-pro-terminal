@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220"><meta name="description" content="QUANT PRO NAS100 sinyal terminali">
+<title>QUANT PRO · NAS100</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--line:#25354d;--muted:#91a2ba;--text:#eef4ff;--green:#21c58e;--red:#ff6677;--blue:#69a8ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#0b1220,#101a2b);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif}
+header{height:66px;padding:0 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.brand{font-weight:850;letter-spacing:1.5px}.brand span{color:var(--blue)}.sub{font-size:10px;letter-spacing:2px;color:var(--muted);font-weight:600}
+main{max-width:760px;margin:0 auto;padding:24px 16px 48px}.eyebrow{font-size:11px;letter-spacing:1.8px;color:var(--blue);font-weight:800}
+h1{font-size:26px;margin:7px 0}.muted{color:var(--muted);line-height:1.5}.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+button{border:1px solid #345174;background:#1a2e49;color:#eaf3ff;border-radius:12px;padding:12px 16px;font-weight:700;font-size:14px}
+.card{background:linear-gradient(145deg,#142139,#101a2b);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:16px;box-shadow:0 14px 40px #0002}
+.status{display:inline-flex;align-items:center;border-radius:10px;padding:8px 13px;font-weight:900;letter-spacing:1px;background:#26344b;color:#dce7f8}
+.status.BUY{background:#123d35;color:#72f0c2}.status.SELL{background:#49212d;color:#ff9eaa}
+.price{font-size:32px;font-weight:800;margin:12px 0}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.metric{background:#0b1525;border:1px solid #24344a;border-radius:12px;padding:13px}.metric small{display:block;color:var(--muted);font-size:11px;margin-bottom:7px}.metric b{font-size:19px}
+.reason{padding:12px;border-radius:12px;background:#0b1525;color:#b9c9de;margin-top:14px;line-height:1.5}
+.row{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #25354d}.row:last-child{border:0}
+.warn{font-size:12px;color:#aabbd1;line-height:1.55}.green{color:var(--green)}.red{color:var(--red)}
+@media(max-width:420px){main{padding:18px 12px 36px}.grid{gap:8px}.metric{padding:11px}.metric b{font-size:17px}h1{font-size:23px}}
+</style></head>
+<body><header><div><div class="brand">Q QUANT <span>PRO</span></div><div class="sub">NASDAQ 100 SIGNAL TERMINAL</div></div><div class="sub">NAS100 ONLY</div></header>
+<main><section class="top"><div><div class="eyebrow">ABD ENDEKSİ · NAS100</div><h1>NAS100 işlem paneli</h1><p class="muted">H1 sinyal + tamamlanmış H4 yön onayı · EMA 20/50 · MACD 12/26/9</p></div><button id="refresh">↻ Veriyi yenile</button></section>
+<section class="card"><div class="eyebrow">CANLI SİNYAL</div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px"><span id="status" class="status">VERİ BEKLENİYOR</span><span class="sub" id="stamp">—</span></div>
+<div class="price" id="price">—</div><div class="grid">
+<div class="metric"><small>GİRİŞ</small><b id="entry">—</b></div><div class="metric"><small>STOP LOSS</small><b id="sl">—</b></div>
+<div class="metric"><small>TP1 · 1R</small><b id="tp1">—</b></div><div class="metric"><small>TP2 · 2R</small><b id="tp2">—</b></div></div>
+<div class="reason" id="reason">NAS100 verisi kontrol ediliyor.</div></section>
+<section class="card"><div class="eyebrow">TEKNİK DURUM</div>
+<div class="row"><span>H1 EMA 20/50</span><b id="h1">—</b></div><div class="row"><span>H4 EMA 8/20</span><b id="h4">—</b></div>
+<div class="row"><span>MACD histogramı</span><b id="macd">—</b></div><div class="row"><span>ATR 14</span><b id="atr">—</b></div>
+<div class="row"><span>H1 / H4 mum sayısı</span><b id="bars">—</b></div></section>
+<section class="card"><div class="eyebrow">GEÇMİŞ TEST · REFERANS</div><div class="grid">
+<div class="metric"><small>İŞLEM SAYISI</small><b>803</b></div><div class="metric"><small>GEÇMİŞ KAZANMA ORANI</small><b>36,24%</b></div>
+<div class="metric"><small>NET SONUÇ</small><b class="green">+46,70R</b></div><div class="metric"><small>TEST DÖNEMİ</small><b>2024–2026 YTD</b></div></div>
+<p class="warn">Bu test Dukascopy USATECHIDXUSD NAS100 proxy verisiyle yapılmıştır. Sıfır spread, kayma ve komisyon varsayar. Canlı NDX verisiyle birebir aynı fiyat akışı değildir; %36,24 oranı bu nedenle mevcut sinyalin kazanma olasılığı olarak yorumlanamaz.</p></section>
+<section class="card"><div class="eyebrow">SİSTEM KURALLARI</div><p class="warn">Yalnızca H1 ve tamamlanmış H4 mumları kullanılır. H1 EMA 20/50 yönü, H4 EMA 8/20 yönü ve MACD histogramı aynı yönde değilse İŞLEM YOK gösterilir. SL: 1,5 × ATR(14). TP1: 1R · TP2: 2R. Otomatik emir gönderilmez.</p><p class="warn">Twelve Data NDX endeks verisine erişim hesabın planına bağlı olabilir. Veri, zaman damgası veya piyasa durumu doğrulanamazsa eski sinyal gösterilmez.</p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const fmt=v=>Number.isFinite(Number(v))?Number(v).toFixed(2):"—";
+const reasonText={
+"ALL_FILTERS_PASSED":"Tüm teknik filtreler aynı yönde. Bu bir analiz sinyalidir; emir değildir.",
+"SETUP_NOT_CONFIRMED":"H1, H4 ve MACD aynı yönde değil. Şu an işlem yok.",
+"H1_H4_NOT_ALIGNED":"H1 ve H4 yönü uyuşmuyor. İşlem yok.",
+"MACD_NOT_CONFIRMED":"MACD histogramı yönü doğrulamıyor. İşlem yok.",
+"QUOTE_STALE_OR_UNVERIFIED":"Canlı fiyat zaman damgası güncel değil veya doğrulanamadı. İşlem yok.",
+"MARKET_CLOSED":"Piyasa kapalı. İşlem yok.",
+"H1_DATA_STALE":"Son tamamlanmış H1 mumu eski. İşlem yok.",
+"H4_DATA_STALE":"Son tamamlanmış H4 mumu eski. İşlem yok.",
+"LIVE_PRICE_UNAVAILABLE":"Canlı fiyat alınamadı. İşlem yok.",
+"INDICATOR_DATA_UNAVAILABLE":"Teknik göstergeler hesaplanamadı. İşlem yok."
+};
+function render(d){
+ const s=d.status||"WAIT";$("status").textContent=s==="BUY"?"AL":s==="SELL"?"SAT":"İŞLEM YOK";$("status").className="status "+s;
+ $("price").textContent=fmt(d.currentPrice);$("entry").textContent=s==="WAIT"?"—":fmt(d.entry);
+ $("sl").textContent=s==="WAIT"?"—":fmt(d.sl);$("tp1").textContent=s==="WAIT"?"—":fmt(d.tp1);$("tp2").textContent=s==="WAIT"?"—":fmt(d.tp2);
+ $("h1").textContent=d.h1Trend||"—";$("h4").textContent=d.h4Trend||"—";$("macd").textContent=d.macdHistogram??"—";$("atr").textContent=d.atr14??"—";
+ $("bars").textContent=(d.h1Candles??"—")+" / "+(d.h4Candles??"—");$("stamp").textContent=d.generatedAt?new Date(d.generatedAt).toLocaleTimeString("tr-TR"):"—";
+ $("reason").textContent=reasonText[d.reason]||d.message||d.reason||"Veri bekleniyor.";
+}
+async function refresh(){
+ $("refresh").disabled=true;$("reason").textContent="NAS100 verisi sorgulanıyor…";
+ try{const r=await fetch("/api/nas100-signal",{cache:"no-store"});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.message||d.error||"Veri alınamadı");render(d);}
+ catch(e){render({status:"WAIT",reason:"LIVE_PRICE_UNAVAILABLE",message:e.message});$("reason").textContent="Veri bağlantısı kurulamadı: "+e.message+" · NDX erişimi Twelve Data hesabında açık olmayabilir.";}
+ finally{$("refresh").disabled=false;}
+}
+$("refresh").addEventListener("click",refresh);refresh();setInterval(refresh,60000);
+</script></body></html>
