@@ -8,7 +8,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-function convert(inputFile, outputFile) {
+function convert(inputFile, outputFile, reportFile = null) {
   const raw = fs.readFileSync(inputFile, "utf8").replace(/^\uFEFF/, "");
   const lines = raw.trim().split(/\r?\n/);
   if (lines.length < 2001) throw new Error("SECONDARY_H1_DATA_TOO_SMALL");
@@ -62,12 +62,17 @@ function convert(inputFile, outputFile) {
     zeroSpreadHandling: "NULL; engine fallback spread assumption is applied, not zero execution cost",
     outputFile
   };
-  process.stdout.write(JSON.stringify(report, null, 2) + "\n");
+  const reportJson = JSON.stringify(report, null, 2) + "\n";
+  process.stdout.write(reportJson);
+  if (reportFile) {
+    fs.mkdirSync(path.dirname(path.resolve(reportFile)), { recursive: true });
+    fs.writeFileSync(reportFile, reportJson, "utf8");
+  }
   return report;
 }
 
 if (require.main === module) {
   convert(process.argv[2] || "data/secondary/xauusd_raw_spread_h1.csv",
-    process.argv[3] || "/tmp/XAUUSD_secondary_h1.csv");
+    process.argv[3] || "/tmp/XAUUSD_secondary_h1.csv", process.argv[4] || null);
 }
 module.exports = { convert };
