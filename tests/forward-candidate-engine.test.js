@@ -43,3 +43,43 @@ test("forward candidate results never publish a win probability", () => {
     assert.equal(variant.winProbability, "UNAVAILABLE");
   }
 });
+
+
+test("forward candidates use completed H4 history and keep every scored trade inside the frozen window", () => {
+  const hour = 3600000;
+  const day = 24 * hour;
+  const origin = Date.UTC(2026, 0, 1, 0, 0, 0);
+  const start = origin + 190 * day;
+  const now = origin + 200 * day;
+  const candles = Array.from({ length: 200 * 24 }, (_, i) => {
+    const time = origin + i * hour;
+    const close = 2600 + i * 0.025 + 7 * Math.sin(i / 17) + 2 * Math.sin(i / 5);
+    const previous = i === 0 ? close - 0.1 : 2600 + (i - 1) * 0.025 + 7 * Math.sin((i - 1) / 17) + 2 * Math.sin((i - 1) / 5);
+    return {
+      time,
+      open: previous,
+      high: Math.max(previous, close) + 0.6,
+      low: Math.min(previous, close) - 0.6,
+      close
+    };
+  });
+
+  const result = runForwardCandidateTests(candles, start, now);
+
+  assert.equal(result.rulesFrozen, true);
+  assert.equal(result.completedH4Count, 1200);
+  assert.equal(result.completedD1Count, 200);
+  assert.equal(result.results.length, 4);
+
+  for (const variant of result.results) {
+    assert.notEqual(variant.status, "WARMUP_INCOMPLETE");
+    assert.equal(variant.winProbability, "UNAVAILABLE");
+    assert.equal(variant.integrity.valid, true);
+    assert.equal(variant.integrity.closedTradeCount, variant.closedTrades.length);
+    for (const trade of variant.closedTrades) {
+      assert.ok(Date.parse(trade.signalTime) > start);
+      assert.ok(Date.parse(trade.exitTime) <= now);
+      assert.ok(Date.parse(trade.exitTime) > Date.parse(trade.signalTime));
+    }
+  }
+});
