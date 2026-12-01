@@ -167,6 +167,7 @@ function runComparison(candles, now=Date.now()) {
       for(const slippage of SLIPPAGES) results.push(simulate(candles,h4,d1,indicators,period,model,d1Mode,slippage));
     }
   }
+  const labelledResults=results.map(result=>({...result, sampleRole:result.period==="EYLUL_KASIM"?"UNTOUCHED_HOLDOUT":"DEVELOPMENT_SEGMENT"}));
   return {
     engine:"QUANT_PRO_STRATEGY_COMPARISON_V1",
     mode:"RESEARCH_ONLY",
