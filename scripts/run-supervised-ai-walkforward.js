@@ -7,6 +7,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const comparison = require("./run-entry-strategy-comparison");
+const engine = require("../api/backtest").__test;
 
 const PERIODS = [
   { name: "2022", start: "2022-01-01T00:00:00Z", end: "2023-01-01T00:00:00Z" },
@@ -48,7 +49,7 @@ function rsi(values, period=14) {
 }
 function buildFeatureRows(candles,h4,indicators) {
   const close=candles.map(c=>c.close), rsi14=rsi(close);
-  const h4Close=h4.map(c=>c.close), h4Fast=comparison.loadEngine.emaSeries(h4Close,8), h4Slow=comparison.loadEngine.emaSeries(h4Close,20);
+  const h4Close=h4.map(c=>c.close), h4Fast=engine.emaSeries(h4Close,8), h4Slow=comparison.loadEngine.emaSeries(h4Close,20);
   const h4ByEnd=new Map(h4.map((c,i)=>[c.time+4*3600000,i]));
   let h4Index=-1;
   const rows=[];
@@ -56,7 +57,7 @@ function buildFeatureRows(candles,h4,indicators) {
     const c=candles[i], closeTime=c.time+3600000;
     while(h4Index+1<h4.length && h4[h4Index+1].time+4*3600000<=closeTime) h4Index++;
     if(h4Index<20) continue;
-    const atr=indicators.atr[i], e20=indicators.ema20[i], e50=indicators.ema50[i], macd=indicators.macdHistogram[i], r=rsi14[i];
+    const atr=indicators.atr[i], e20=indicators.e20[i], e50=indicators.e50[i], macd=indicators.histogram[i], r=rsi14[i];
     const h4a=h4Fast[h4Index],h4b=h4Slow[h4Index];
     if(![atr,e20,e50,macd,r,h4a,h4b].every(Number.isFinite)||atr<=0) continue;
     const priorRange=candles.slice(i-20,i).reduce((s,x)=>s+x.high-x.low,0)/20;
@@ -106,7 +107,7 @@ function metrics(rows) {
 }
 function run(file,outputFile) {
   const candles=comparison.loadCandles(file);
-  const engine=comparison.loadEngine;
+  
   const h4=engine.makeH4(candles), indicators=engine.buildIndicators(candles);
   const rows=buildFeatureRows(candles,h4,indicators);
   const labels=[];
