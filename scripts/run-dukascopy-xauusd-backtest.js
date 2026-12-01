@@ -170,7 +170,7 @@ function executableBacktest(paired, slippage=0.10) {
   const byYear={};
   for(const trade of trades){const year=trade.signalTime.slice(0,4);(byYear[year]||=[]).push(trade);}
   return {
-    strategy:"LIVE_H1_H4_EMA_MACD_CONTROL_EXECUTED_ON_DUKASCOPY_BID_ASK_OHLC",
+    strategy:"LIVE_H1_H4_EMA_MACD_CONTROL_EXECUTED_ON_BID_ASK_OHLC",
     execution:"BUY entry ASK / exit BID; SELL entry BID / exit ASK; actual paired-side OHLC; stop-first on same-bar collision",
     slippagePerSideUSD:slippage,
     metrics:summarize(trades),
@@ -179,7 +179,7 @@ function executableBacktest(paired, slippage=0.10) {
   };
 }
 
-function run({bidFile,askFile,slippage=[0.10,0.20]}){
+function run({bidFile,askFile,slippage=[0.10,0.20],provider="Dukascopy public tick feed"}){
   const bid=parseCsv(bidFile),ask=parseCsv(askFile);
   const paired=pairBidAsk(bid.rows,ask.rows);
   const gaps=[];
@@ -190,9 +190,9 @@ function run({bidFile,askFile,slippage=[0.10,0.20]}){
   if(gaps.length>0)throw new Error("DATA_CONTAINS_GAPS_OVER_72H:" + gaps.length);
   const scenarios=slippage.map(x=>executableBacktest(paired.paired,x));
   return {
-    engine:"QUANT_PRO_DUKASCOPY_BID_ASK_RESEARCH_V1",
+    engine:"QUANT_PRO_BID_ASK_RESEARCH_V1",
     status:"RESEARCH_ONLY_NOT_TRADE_READY",
-    provider:"Dukascopy public tick feed via tradedesk-marketdata direct .bi5 downloader; not XM broker feed",
+    provider:provider+"; not XM broker feed",
     symbol:"XAUUSD",timeframe:"H1 signals + completed H4 confirmation",
     sourceFiles:{bid:path.basename(bidFile),ask:path.basename(askFile)},
     dataQuality:{...paired.quality,bidInvalidRows:bid.invalidRows,askInvalidRows:ask.invalidRows,
