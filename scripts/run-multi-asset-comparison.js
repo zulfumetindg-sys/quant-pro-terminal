@@ -55,7 +55,7 @@ function stats(trades) {
   const gw=wins.reduce((s,x)=>s+x.netR,0), gl=Math.abs(losses.reduce((s,x)=>s+x.netR,0));
   let eq=0,peak=0,dd=0,streak=0,maxStreak=0;
   for(const t of trades){eq+=t.netR;peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq);streak=t.netR<0?streak+1:0;maxStreak=Math.max(maxStreak,streak);}
-  return {trades:trades.length,wins:wins.length,losses:losses.length,winRatePercent:trades.length?+(wins.length/trades.length*100).toFixed(2):null,profitFactor:gl?+(gw/gl).toFixed(3):gw?"NO_LOSSES":null,netR:+eq.toFixed(3),expectancyR:trades.length?+(eq/trades.length).toFixed(4):null,maxDrawdownR:+dd.toFixed(3),longestLossStreak:maxStreak,minimumSampleMet:trades.length>=100};
+  return {trades:trades.length,wins:wins.length,losses:losses.length,winRatePercent:trades.length?+(wins.length/trades.length*100).toFixed(2):null,profitFactor:gl?+(gw/gl).toFixed(3):gw?"NO_LOSSES":null,grossWinR:+gw.toFixed(3),grossLossR:+gl.toFixed(3),netR:+eq.toFixed(3),expectancyR:trades.length?+(eq/trades.length).toFixed(4):null,maxDrawdownR:+dd.toFixed(3),longestLossStreak:maxStreak,minimumSampleMet:trades.length>=100};
 }
 function runPeriod(candles,h4,ind,strategy,p) {
   const start=Date.parse(p.start),end=Date.parse(p.end), scored=candles.filter(c=>c.time>=start&&c.time<end);
@@ -77,7 +77,7 @@ function runPeriod(candles,h4,ind,strategy,p) {
     if(trade.open){i++;continue;}
     const exitIndex=trade.exitIndex;delete trade.exitIndex;trades.push(trade);i=Math.max(i+1,exitIndex+1);
   }
-  return {status:"OK",metrics:stats(trades)};
+  return {status:"OK",metrics:stats(trades),trades};
 }
 function run(inputDir,outputFile) {
   const reports=[];
@@ -99,9 +99,9 @@ function run(inputDir,outputFile) {
       const grossWin=valid.reduce((s,x)=>s+x.metrics.profitFactor==="NO_LOSSES"?x.metrics.netR:x.metrics.profitFactor===null?0:0,0);
       reports.push({symbol,strategy,partition,years:valid,aggregate:{trades:totalTrades,wins:totalWins,winRatePercent:totalTrades?+(totalWins/totalTrades*100).toFixed(2):null,netR:+netR.toFixed(3),expectancyR:totalTrades?+(netR/totalTrades).toFixed(4):null,minimumSampleMet:totalTrades>=100},statuses:years.map(x=>({year:x.year,status:x.status}))});
     }
-    reports.push({symbol,data:{candles:candles.length,first:new Date(candles[0].time).toISOString(),last:new Date(candles.at(-1).time).toISOString(),h4Candles:h4.length}});
+    reports.push({symbol,data:{candles:candles.length,first:new Date(candles[0].time).toISOString(),last:new Date(candles.at(-1).time).toISOString(),h4Candles:h4.length,gapsOver96Hours:gaps.length,largestGaps:gaps.sort((a,b)=>b.gapHours-a.gapHours).slice(0,8)}});
   }
-  const output={report:"MULTI_ASSET_H1_H4_COMPARISON",symbols:SYMBOLS,strategies:STRATEGIES,protocol:{signal:"completed H1 close + completed H4 EMA8/20 trend",entry:"next H1 open",stop:"1.5 x ATR14 (minimum 0.1% entry)",target:"2R",maxHoldHours:MAX_HOLD_HOURS,spreadAndSlippage:"ZERO; gross technical comparison only, not net profitability",development:["2022","2023"],holdout:["2024","2025"],noParameterTuningOnHoldout:true},results:reports,warning:"Gross historical simulation, no spread/commission/swap/slippage. Cross-asset R comparison is a strategy screen, not proof of live profitability."};
+  const output={report:"MULTI_ASSET_H1_H4_COMPARISON",symbols:SYMBOLS,strategies:STRATEGIES,protocol:{signal:"completed H1 close + completed H4 EMA8/20 trend",entry:"next H1 open",stop:"1.5 x ATR14 (minimum 0.1% entry)",target:"2R",maxHoldHours:MAX_HOLD_HOURS,spreadAndSlippage:"ZERO; gross technical comparison only, not net profitability",development:["2022","2023"],holdout:["2024","2025"],noParameterTuningOnHoldout:true},results:reports,warning:"Gross historical simulation, no spread/commission/swap/slippage. Development years with insufficient warmup or unexplained data gaps are excluded; inspect data gap diagnostics before selection. Cross-asset R comparison is a strategy screen, not proof of live profitability."};
   const json=JSON.stringify(output,null,2)+"\n";
   fs.mkdirSync(path.dirname(path.resolve(outputFile)),{recursive:true});fs.writeFileSync(outputFile,json);process.stdout.write(json);
 }
