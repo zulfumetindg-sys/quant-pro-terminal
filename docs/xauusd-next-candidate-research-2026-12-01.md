@@ -151,3 +151,31 @@ The isolated forward endpoint now also evaluates C and D from the same frozen bo
 The new engine is `lib/forward-candidate-engine.js`; it is invoked by `api/backtest.js?mode=forward`. Its sample is not permanently stored: Twelve Data's rolling history can eventually drop old candles. Do not treat the endpoint as a permanent trade journal. XM bid/ask tick history, commission, swap and actual fill parity are still outstanding, so even a positive provider-OHLC result would remain provisional.
 
 The latest GitHub Actions run for commit `f03bc0422b3d54c397ce54704d2d4f0d171c77d3` completed successfully: 134 tests passed, 0 failed. The Vercel preview deployment could not be refreshed because the Vercel account hit its 100-deployments-per-day API quota (retry window reported as 24 hours). The deployed preview therefore does not yet contain these final forward-candidate additions. No production deployment or live-signal integration was performed.
+
+
+## First live forward observation on frozen candidates — 2026-12-01 06:28 UTC
+
+The deployed preview at commit `665e4558cf20bf7abdcbf9f83adf42eb5d8eeb1a` was queried once at `/api/backtest?mode=forward`. The endpoint returned HTTP 200. This is the first actual Twelve Data forward response from the new C/D candidate tracker.
+
+Data and boundary:
+- Frozen start: 2026-11-26 20:00 UTC.
+- Latest completed H1 candle: 2026-12-01 06:00 UTC.
+- Latest completed H4 candle: 2026-12-01 04:00 UTC.
+- Forward H1 candles: 106.
+- Total completed H4 history: 1,249; completed D1 bars: 208.
+- Required H4/D1 warmups passed and trade-sequence integrity passed.
+
+Existing H1/H4 control:
+| Assumed slippage per side | Closed trades | Wins | Win rate | PF | Net R | Max DD |
+|---|---:|---:|---:|---:|---:|---:|
+| $0.10 | 5 | 1 | 20% | 0.493 | -2.05R | 4.05R |
+| $0.20 | 5 | 1 | 20% | 0.485 | -2.11R | 4.10R |
+
+The five trades were one take-profit and four stop-loss exits. This short sample is negative and insufficient for a probability estimate; it is a warning, not a statistically conclusive verdict.
+
+Frozen H4 candidates:
+- C (D1 ATR14 > ATR100): 0 closed trades at both slippage settings.
+- D (H4 ATR14 > prior-50 median): 0 closed trades at both slippage settings.
+- All four candidate tracks passed integrity checks and have sufficient indicator warmup, but have not yet produced a closed or open trade in this five-day window. Their win probabilities remain UNAVAILABLE. Zero trades does not mean a 0% win rate.
+
+Decision: the control is not approved for live use; C and D remain in forward observation with no performance claim. The sample is far below the 100-trade initial review threshold. The endpoint does not permanently archive the observations, so the response must be exported or a durable store added before relying on it as a long-term journal. XM executable bid/ask, commission and swap are still unverified.
