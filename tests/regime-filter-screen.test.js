@@ -4,6 +4,7 @@ const assert=require("node:assert/strict");
 const {THRESHOLDS,H4_THRESHOLDS,DEV_PERIODS}=require("../scripts/run-regime-filter-screen");
 const {THRESHOLDS:ADX_THRESHOLDS,DEVELOPMENT:ADX_DEVELOPMENT,adxSeries}=require("../scripts/run-adx-regime-screen");
 const {DEVELOPMENT:D1_DEVELOPMENT,CANDIDATES:D1_CANDIDATES,buildD1Diagnostics}=require("../scripts/run-d1-confirmation-screen");
+const {DEVELOPMENT:SESSION_DEVELOPMENT,CANDIDATES:SESSION_CANDIDATES}=require("../scripts/run-session-screen");
 const {strategySignal}=require("../scripts/run-entry-strategy-comparison");
 
 test("regime screen is a fixed development-only threshold grid",()=>{
@@ -19,6 +20,21 @@ test("ADX screen uses a fixed grid and development years only",()=>{
  assert.deepEqual(ADX_DEVELOPMENT.map(p=>p.name),["2022","2023"]);
 });
 
+
+
+test("session screen has fixed timezone-aware windows and development-only dates",()=>{
+ assert.deepEqual(SESSION_DEVELOPMENT.map(p=>p.name),["2022","2023"]);
+ assert.deepEqual(SESSION_CANDIDATES,["SESSION_LONDON_AM","SESSION_NY_AM","SESSION_OVERLAP","SESSION_ACTIVE_UTC"]);
+});
+
+test("session filter uses the next H1 entry timestamp and London DST rules",()=>{
+ const start=Date.parse("2025-01-02T01:00:00Z");
+ const candles=Array.from({length:24},(_,i)=>({time:start+i*3600000,open:120,high:121,low:119,close:120}));
+ const h4=Array.from({length:25},(_,i)=>({time:i*14400000,end:(i+1)*14400000,open:100+i,high:102+i,low:99+i,close:101+i}));
+ const indicators={e20:Array(24).fill(110),e50:Array(24).fill(105),histogram:Array(24).fill(0.1),atr:Array(24).fill(2)};
+ assert.equal(strategySignal(candles,h4,indicators,6,24,"SESSION_LONDON_AM")?.side,"BUY");
+ assert.equal(strategySignal(candles,h4,indicators,5,24,"SESSION_LONDON_AM"),null);
+});
 
 test("D1 screen is limited to 2022-2023 and uses fixed candidates",()=>{
  assert.deepEqual(D1_DEVELOPMENT.map(p=>p.name),["2022","2023"]);
