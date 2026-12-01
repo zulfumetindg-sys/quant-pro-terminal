@@ -86,3 +86,22 @@ This creates four candidates: A-D1-OFF, A-D1-ON, B-D1-OFF, B-D1-ON. Keep the exi
 ## Explicit non-goals for this phase
 
 No auto-trading, no live strategy switch, no account-specific lot sizing, no news filter, no production/main changes, and no removal of the existing research-only guard.
+
+
+## Implementation and invocation
+
+The isolated comparison engine lives in `lib/strategy-comparison-engine.js`. It is exposed through the existing `/api/backtest` serverless function using `?mode=compare`; no additional Vercel function is created.
+
+Example preview request:
+`GET /api/backtest?mode=compare`
+
+The handler makes three bounded Twelve Data H1 history requests (one per scored period), each with an 80-calendar-day pre-period buffer so the D1-ON variant can obtain at least 50 completed daily bars. It merges/deduplicates the UTC candles before running all five variants at both slippage assumptions. Expected result count: 30 rows (5 variants x 3 periods x 2 slippage cases).
+
+Each row includes:
+- `sampleRole`: development segment or untouched holdout.
+- `status` and warmup evidence; rows with inadequate history or continuity return no metrics.
+- `gateCounts`: H1/H4/MACD/ATR/D1/entry-trigger/entry-distance rejection counts.
+- `metrics`: win rate, expectancy, profit factor, net R, maximum drawdown, losing streak, holding time, and exit reasons.
+- Explicit spread/slippage and commission/swap caveats.
+
+The response is research JSON, not a new live signal mode. It does not alter live decisions, forward-test records, account risk settings, or production/main. The endpoint must not be used to place trades.
