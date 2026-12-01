@@ -1,0 +1,30 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { __test } = require("../api/backtest");
+
+function run(multiplier, spreadUSD = 0.4) {
+  const candles = [
+    { time: Date.parse("2025-01-01T00:00:00Z"), open: 2000, high: 2001, low: 1999, close: 2000, spreadUSD },
+    { time: Date.parse("2025-01-01T01:00:00Z"), open: 2000, high: 2000.5, low: 1995, close: 1998, spreadUSD }
+  ];
+  return __test.calculateTrade(
+    candles, 0, { side: "BUY", atr: 1 }, 0.1, 1, false, 0.3, multiplier
+  );
+}
+
+test("observed per-candle spread is scaled by the stress multiplier", () => {
+  const base = run(1);
+  const stressed = run(2);
+  assert.equal(base.entrySpreadUSD, 0.4);
+  assert.equal(stressed.entrySpreadUSD, 0.8);
+  assert.ok(stressed.entry > base.entry);
+  assert.ok(stressed.netR < base.netR);
+});
+
+test("missing observed spread uses the fixed fallback without scaling it", () => {
+  const base = run(1, null);
+  const stressed = run(2, null);
+  assert.equal(base.entrySpreadUSD, 0.3);
+  assert.equal(stressed.entrySpreadUSD, 0.3);
+});
