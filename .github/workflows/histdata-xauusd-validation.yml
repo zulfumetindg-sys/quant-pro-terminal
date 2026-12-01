@@ -1,0 +1,81 @@
+name: QUANT PRO XAUUSD independent HistData bid ask validation
+
+on:
+  push:
+    branches:
+      - research/strategy-comparison-v1
+    paths:
+      - .github/workflows/histdata-xauusd-validation.yml
+  workflow_dispatch:
+    inputs:
+      date_from:
+        description: "UTC start date (inclusive)"
+        required: true
+        default: "2021-01-01"
+        type: string
+      date_to:
+        description: "UTC end date (exclusive)"
+        required: true
+        default: "2026-12-01"
+        type: string
+      slippage:
+        description: "USD slippage per side, comma-separated"
+        required: true
+        default: "0.10,0.20,0.30"
+        type: string
+
+jobs:
+  histdata-xauusd-bid-ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install project and market-data dependencies
+        run: |
+          npm install --ignore-scripts
+          python -m pip install --upgrade pip tradedesk-marketdata
+      - name: Validate date range and set defaults
+        env:
+          DATE_FROM_INPUT: ${{ inputs.date_from }}
+          DATE_TO_INPUT: ${{ inputs.date_to }}
+        run: |
+          DATE_FROM="${DATE_FROM_INPUT:-2021-01-01}"
+          DATE_TO="${DATE_TO_INPUT:-2026-12-01}"
+          [[ "$DATE_FROM" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
+          [[ "$DATE_TO" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
+          [[ "$DATE_FROM" < "$DATE_TO" ]]
+          echo "DATE_FROM=$DATE_FROM" >> "$GITHUB_ENV"
+          echo "DATE_TO=$DATE_TO" >> "$GITHUB_ENV"
+      - name: Download independent HistData XAUUSD bid and ask tick history and export H1
+        run: |
+          mkdir -p /tmp/histdata-xauusd
+          tradedesk-md-export --source histdata --symbols XAUUSD             --from "$DATE_FROM" --to "$DATE_TO" --resample 1H             --out /tmp/histdata-xauusd --cache-dir /tmp/histdata-cache             --workers 1
+      - name: Run paired bid ask research backtest
+        env:
+          SLIPPAGE_INPUT: ${{ inputs.slippage }}
+        run: |
+          SLIPPAGE="${SLIPPAGE_INPUT:-0.10,0.20,0.30}"
+          BID_FILE="$(find /tmp/histdata-xauusd -maxdepth 1 -type f -iname '*_bid.csv' | head -n 1)"
+          ASK_FILE="$(find /tmp/histdata-xauusd -maxdepth 1 -type f -iname '*_ask.csv' | head -n 1)"
+          test -n "$BID_FILE"
+          test -n "$ASK_FILE"
+          node scripts/run-dukascopy-xauusd-backtest.js --bid "$BID_FILE" --ask "$ASK_FILE" --slippage "$SLIPPAGE" --provider "HistData.com independent bid/ask tick archive" --out /tmp/histdata-xauusd-report.json
+      - name: Upload raw paired H1 files and report
+        uses: actions/upload-artifact@v4
+        with:
+          name: quant-pro-xauusd-histdata-bid-ask-report
+          path: |
+            /tmp/histdata-xauusd/*.csv
+            /tmp/histdata-xauusd/*.meta.json
+            /tmp/histdata-xauusd-report.json
+          if-no-files-found: error
+          retention-days: 30
