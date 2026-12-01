@@ -67,3 +67,19 @@ The 2026 data was not used to select these filters.
 - Seven-strategy / 2026 holdout and development-screen workflow artifact: `xauusd-entry-strategy-comparison`, run `46688455311`.
 - H4 development-only screen artifact: `xauusd-entry-strategy-comparison`, run `46688168805`.
 - Both reports were generated from the research branch; production was not changed.
+
+
+## Additional development-only searches (2022–2023)
+
+After the seven-entry comparison, additional predeclared filters and exit rules were screened without accessing the holdout periods. All used a modeled $0.50/oz spread and $0.20/oz slippage per side, with a Bonferroni-adjusted one-sided 95% block-bootstrap lower bound and minimum 100-trade gate.
+
+- ADX(14): 12 H1/H4 thresholds from 10 to 35. None passed. Best point estimate was H1 ADX >=10: 560 trades, PF 0.969, expectancy -0.0209R/trade; adjusted lower bound -0.1656R.
+- Completed D1 trend confirmation: D1 EMA20/50 alignment gave 296 trades, PF 0.990, expectancy -0.0067R; D1 EMA order alone gave 329 trades, PF 0.983, expectancy -0.0111R. Neither passed.
+- Time-of-day: London AM, New York AM, London overlap and active UTC. None passed. Best was New York AM: 303 trades, PF 0.957, expectancy -0.0291R.
+- Exit management: fixed 2R, H1 EMA20 close, H1 EMA50 close, H1 MACD flip and completed H4 trend flip. None passed. H4 trend flip had PF 0.993 and expectancy -0.0049R, but adjusted lower bound -0.2402R.
+
+Detailed reports:
+- [ADX, D1 and session screens](./xauusd-regime-search-round2.md)
+- [Exit policy screen](./xauusd-exit-policy-screen.md)
+
+**Research decision after this round:** no entry filter, regime filter, session filter, or exit policy has shown a statistically defensible positive edge on the development data. The 2026 baseline result remains a regime-specific observation, not a proven durable edge. Stop mining this same historical feed for more indicators; the next meaningful evidence must come from XM-specific bid/ask forward observations with frozen rules.
