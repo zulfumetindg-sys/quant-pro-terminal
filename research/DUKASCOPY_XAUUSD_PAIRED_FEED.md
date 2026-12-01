@@ -14,3 +14,5 @@ Important limitations:
 - Dukascopy quotes are not XM quotes. This source cannot establish XM spread, slippage, commissions, swap or execution parity.
 - Passing the feed audit is only permission for further research, not evidence of a profitable strategy or a calibrated win probability.
 - No live signal engine or production deployment is changed by this workflow.
+
+Fallback note: when the public Dukascopy HTTP endpoint blocks hosted runners with HTTP 403, the separate mirror-validation workflow checks the archived 2024/2025 tick files row by row before any tick backtest is attempted.
