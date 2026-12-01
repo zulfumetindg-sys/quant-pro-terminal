@@ -1,10 +1,19 @@
 "use strict";
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const {strategySignal,STRATEGIES,metrics,calculateTradeBid}=require("../scripts/run-entry-strategy-comparison");
+const {strategySignal,STRATEGIES,PERIODS,metrics,calculateTradeBid}=require("../scripts/run-entry-strategy-comparison");
 
 test("comparison uses a fixed, predeclared candidate set",()=>{
   assert.deepEqual(STRATEGIES,["BASELINE_EMA_MACD","PULLBACK_RECLAIM_EMA20","BREAKOUT_20_H1","ASIA_RANGE_BREAKOUT","RSI2_RECLAIM_H4_TREND","EMA20_WICK_RECLAIM_H4"]);
+});
+
+
+test("2026 YTD is a separate untouched holdout and not mixed into development",()=>{
+  const period=PERIODS.find(x=>x.name==="2026_YTD");
+  assert.equal(period?.partition,"UNSEEN_2026_HOLDOUT");
+  assert.equal(period?.start,"2026-01-01T00:00:00Z");
+  assert.equal(period?.end,"2026-10-02T00:00:00Z");
+  assert.equal(PERIODS.filter(x=>x.partition==="DEVELOPMENT").length,2);
 });
 
 test("20-bar breakout excludes the signal candle high from its reference range",()=>{
