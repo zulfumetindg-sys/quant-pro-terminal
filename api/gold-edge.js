@@ -2,6 +2,15 @@
 // Reuses the validated XAUUSD H1/H4 data engine; this endpoint only formats TP1/TP2.
 const engine = require("./signal-engine");
 module.exports = async function handler(req, res) {
+  const allowedOrigin = "https://zulfumetindg-sys.github.io";
+  const origin = req.headers && req.headers.origin;
+  if (origin === allowedOrigin) {
+    res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  }
+  if (req.method === "OPTIONS") return res.status(204).end();
   const proxy = {
     setHeader: (...args) => res.setHeader(...args),
     status: (code) => ({
