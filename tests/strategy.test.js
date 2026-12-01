@@ -310,14 +310,14 @@ test("live signal entry and risk levels are based on the latest 1-minute candle 
   const signal = live.createSignal(data, h4, quote);
 
   assert.equal(signal.status, "BUY");
-  assert.equal(signal.entryReference, "TWELVE_DATA_LAST_1MIN_CANDLE_CLOSE");
+  assert.equal(signal.entryReference, "INDEPENDENT_PROVIDER_LAST_1MIN_CANDLE_CLOSE");
   assert.equal(signal.entry, quote);
   assert.ok(signal.sl < quote);
   assert.ok(signal.tp > quote);
   assert.equal(signal.riskReward, "1:2.0");
-  assert.equal(signal.riskRewardBasis, "GROSS_BEFORE_SPREAD_SLIPPAGE_AND_COMMISSION");
+  assert.equal(signal.riskRewardBasis, "TECHNICAL_PRICE_LEVELS_ONLY");
   assert.equal(signal.historicalWinProbability, "UNAVAILABLE");
-  assert.equal(signal.executionStatus, "RESEARCH_ONLY_NOT_TRADE_READY");
+  assert.equal(signal.executionStatus, "SIGNALS_ONLY_RESEARCH");
 });
 
 test("live engine requires recent H1/H4 history continuity and a current completed H4 bar", () => {
