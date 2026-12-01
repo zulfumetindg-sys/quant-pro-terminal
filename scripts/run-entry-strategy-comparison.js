@@ -36,11 +36,17 @@ function loadCandles(file) {
 }
 
 function strategySignal(candles, h4, indicators, i, h4Index, strategy) {
-  if (strategy === "BASELINE_EMA_MACD" || strategy.startsWith("EMA_STRENGTH_")) {
+  if (strategy === "BASELINE_EMA_MACD" || strategy.startsWith("EMA_STRENGTH_") || strategy === "MACD_ZERO_CROSS") {
     const signal = engine.getSignal(candles, h4, indicators, i, h4Index, {
       includeDiagnostics: strategy !== "BASELINE_EMA_MACD"
     });
     if (!signal || strategy === "BASELINE_EMA_MACD") return signal;
+    if (strategy === "MACD_ZERO_CROSS") {
+      const current = indicators.histogram[i], previous = indicators.histogram[i - 1];
+      if (!Number.isFinite(current) || !Number.isFinite(previous)) return null;
+      const crossed = signal.side === "BUY" ? previous <= 0 && current > 0 : previous >= 0 && current < 0;
+      return crossed ? signal : null;
+    }
     const threshold = Number(strategy.slice("EMA_STRENGTH_".length));
     const strength = signal.trendDiagnostics?.h1EmaSpreadAtr;
     return Number.isFinite(threshold) && Number.isFinite(strength) && strength >= threshold
