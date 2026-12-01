@@ -23,7 +23,7 @@ function load(file){
 function run(file,out){
  const candles=load(file),h4=engine.makeH4(candles),ind=engine.buildIndicators(candles);
  const rows=[];
- const candidates=[...THRESHOLDS.map(x=>({name:"EMA_STRENGTH_"+x.toFixed(2),threshold:x,metric:"H1_EMA_SEPARATION_ATR"})),...H4_THRESHOLDS.map(x=>({name:"H4_STRENGTH_"+x.toFixed(2),threshold:x,metric:"H4_EMA_SEPARATION_PERCENT"})),{name:"MACD_ZERO_CROSS",threshold:null,metric:"BASELINE_PLUS_MACD_HISTOGRAM_ZERO_CROSS"}];
+ const candidates=[...THRESHOLDS.map(x=>({name:"EMA_STRENGTH_"+x.toFixed(2),threshold:x,metric:"H1_EMA_SEPARATION_ATR"})),...H4_THRESHOLDS.map(x=>({name:"H4_STRENGTH_"+x.toFixed(2),threshold:x,metric:"H4_EMA_SEPARATION_PERCENT"})),{name:"MACD_ZERO_CROSS",threshold:null,metric:"BASELINE_PLUS_MACD_HISTOGRAM_ZERO_CROSS"},{name:"BREAKOUT_RETEST_20_H1",threshold:null,metric:"H1_20_BAR_BREAKOUT_THEN_1_TO_4_BAR_RETEST"}];
  for(const candidate of candidates){
   const strategy=candidate.name;
   const yearly=DEV_PERIODS.map(p=>runOne(candles,h4,ind,strategy,p,0.50,0.20));
