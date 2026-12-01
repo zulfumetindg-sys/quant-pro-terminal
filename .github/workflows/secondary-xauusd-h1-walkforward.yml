@@ -41,13 +41,13 @@ jobs:
           QUANT_PRO_SPREAD_SOURCE: "Raw source spread-point magnitudes not converted; fixed 0.50 USD total spread applied to all bars and stressed 1x/1.5x/2x; source feed is not XM"
           QUANT_PRO_ATTRIBUTION: "Sepaul Research; CC BY 4.0; modified by QUANT PRO converter"
         run: node scripts/run-evtradelabs-walkforward.js /tmp/XAUUSD_secondary_h1.csv reports/secondary-xauusd-h1-walkforward.json
-      - name: Publish research artifacts
+      - name: Compare predeclared entry strategies with untouched final-period protocol\n        run: node scripts/run-entry-strategy-comparison.js /tmp/XAUUSD_secondary_h1.csv reports/entry-strategy-comparison.json\n      - name: Publish research artifacts
         uses: actions/upload-artifact@v4
         with:
           name: secondary-xauusd-h1-walkforward
           path: |
             reports/secondary-xauusd-h1-conversion.json
             reports/secondary-xauusd-h1-diagnostics.json
-            reports/secondary-xauusd-h1-walkforward.json
+            reports/secondary-xauusd-h1-walkforward.json\n            reports/entry-strategy-comparison.json
           if-no-files-found: error
           retention-days: 30
