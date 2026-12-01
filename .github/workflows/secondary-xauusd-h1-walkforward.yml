@@ -57,7 +57,9 @@ jobs:
           unzip -p /tmp/xauusd_multitf.zip xauusd_m15.csv > /tmp/xauusd_m15.csv
       - name: Screen fixed M15 liquidity sweep on development years only
         run: node scripts/run-m15-liquidity-sweep-development.js /tmp/xauusd_m15.csv reports/xauusd-m15-liquidity-sweep-development.json
-      - name: Train and evaluate supervised AI model using expanding chronological walk-forward\n        run: node scripts/run-supervised-ai-walkforward.js /tmp/XAUUSD_secondary_h1.csv reports/xauusd-supervised-ai-walkforward.json\n      - name: Publish research artifacts
+      - name: Train and evaluate supervised AI model using expanding chronological walk-forward
+        run: node scripts/run-supervised-ai-walkforward.js /tmp/XAUUSD_secondary_h1.csv reports/xauusd-supervised-ai-walkforward.json
+      - name: Publish research artifacts
         uses: actions/upload-artifact@v4
         with:
           name: secondary-xauusd-h1-walkforward
