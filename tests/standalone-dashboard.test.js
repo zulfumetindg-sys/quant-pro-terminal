@@ -15,7 +15,7 @@ test("dashboard fails closed unless explicit trade-ready evidence exists", () =>
   assert.match(html, /d\.executionStatus==="TRADE_READY"/);
   assert.match(html, /s\.tradeReady===true/);
   assert.match(html, /s\.historicalWinProbability!=null/);
-  assert.match(html, /Eski veya doğrulanamayan veride de/);
+  assert.match(html, /Eski veriden sinyal üretilmez/);
 });
 
 test("dashboard never fabricates historical probability or net R:R", () => {
