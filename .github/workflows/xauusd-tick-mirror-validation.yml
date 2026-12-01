@@ -4,7 +4,16 @@ on:
     branches:
       - research/strategy-comparison-v1
       - research/standalone-gold-app
+    paths:
+      - ".github/workflows/xauusd-tick-mirror-validation.yml"
+      - "scripts/download-verify-xauusd-tick-mirror.py"
+      - "scripts/build-xauusd-tick-h1-bars.py"
+      - "scripts/run-dukascopy-xauusd-backtest.js"
+      - "api/backtest.js"
   workflow_dispatch:
+concurrency:
+  group: xauusd-tick-mirror-validation-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
