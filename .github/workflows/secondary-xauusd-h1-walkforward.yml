@@ -46,7 +46,7 @@ jobs:
         run: node scripts/run-entry-strategy-comparison.js /tmp/XAUUSD_secondary_h1.csv reports/entry-strategy-comparison.json
       - name: Screen liquidity sweep and failed-breakout reclaim on development data only
         run: node scripts/run-liquidity-sweep-development.js /tmp/XAUUSD_secondary_h1.csv reports/xauusd-liquidity-sweep-development.json
-      - name: Publish research artifacts
+      - name: Screen volatility compression breakout on development data only\n        run: node scripts/run-volatility-compression-development.js /tmp/XAUUSD_secondary_h1.csv reports/xauusd-volatility-compression-development.json\n      - name: Publish research artifacts
         uses: actions/upload-artifact@v4
         with:
           name: secondary-xauusd-h1-walkforward
@@ -55,6 +55,6 @@ jobs:
             reports/secondary-xauusd-h1-diagnostics.json
             reports/secondary-xauusd-h1-walkforward.json
             reports/entry-strategy-comparison.json
-            reports/xauusd-liquidity-sweep-development.json
+            reports/xauusd-liquidity-sweep-development.json\n            reports/xauusd-volatility-compression-development.json
           if-no-files-found: error
           retention-days: 30
