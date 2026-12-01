@@ -1,9 +1,9 @@
 "use strict";
 
 // Convert the independently published Sepaul Research XAUUSD H1 bid-price CSV.
-// The source's spread column is in 0.01 USD points. Zero is treated as
-// unavailable (not free execution) and left null so the walk-forward engine
-// applies its explicit conservative fallback spread assumption.
+// The source describes spread in points but does not define the XAUUSD point
+// size clearly enough for a broker-cost conversion. Keep raw values diagnostic
+// only and model a fixed $0.50 total spread on every bar, stress-tested upward.
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -35,7 +35,7 @@ function convert(inputFile, outputFile, reportFile = null) {
     rows.push({
       timestamp, datetime: new Date(timestamp).toISOString().replace(".000Z", "Z"),
       open: prices[0], high: prices[1], low: prices[2], close: prices[3],
-      spreadUSD: validSpread ? Number(Math.max(0.50, spreadPoints * 0.01).toFixed(5)) : null
+      spreadUSD: 0.50
     });
   }
   rows.sort((a, b) => a.timestamp - b.timestamp);
@@ -52,14 +52,14 @@ function convert(inputFile, outputFile, reportFile = null) {
     sourceUrl: "https://github.com/sepaulresearch/market-datasets",
     license: "CC BY 4.0; attribution required",
     priceBasis: "BID OHLC; not XM quotes",
-    sourceSpreadUnit: "points of 0.01 USD; positive observations floored at 0.50 USD for conservative cross-feed cost modeling",
+    executionSpreadAssumptionUSD: "0.50 total spread applied to every bar; raw source spread-point magnitudes not converted because point size is not sufficiently specified",
     candleCount: unique.length,
     firstCandle: unique[0].datetime,
     lastCandle: unique[unique.length - 1].datetime,
     positiveSpreadRows: positiveSpread,
     zeroOrMissingSpreadRows: zeroSpread,
     invalidRows: invalid,
-    zeroSpreadHandling: "NULL; engine fallback spread assumption is applied, not zero execution cost",
+    zeroSpreadHandling: "Raw zero/nonzero values retained only in counts; all bars receive the same 0.50 USD modeled spread",
     outputFile
   };
   const reportJson = JSON.stringify(report, null, 2) + "\n";
