@@ -7,7 +7,7 @@
   <meta name="description" content="QUANT PRO yalnızca XAUUSD altın analiz ve sinyal terminali">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=0.8.36">
+  <link rel="stylesheet" href="styles.css?v=0.8.37">
   <title>QUANT PRO · XAUUSD</title>
 </head>
 <body>
@@ -86,6 +86,52 @@
     </section>
 
 
+
+    <section class="risk-panel" id="risk-calculator">
+      <div class="section-head compact">
+        <div><div class="eyebrow">RISK CONTROL · XM MANUAL EXECUTION</div><h2>Pozisyon büyüklüğü ve risk kilidi</h2></div>
+        <span class="pill blue">EMİR GÖNDERMEZ</span>
+      </div>
+      <p class="risk-note">Risk yüzdesi üst sınırı %2'dir. Lot hesabı ancak XM sözleşme büyüklüğü, EUR dönüşümü, minimum lot, lot adımı ve toplam tur maliyeti girildiğinde açılır. Bilinmeyen broker verisi tahmin edilmez; eksik veri varsa işlem büyüklüğü BLOKELİ kalır.</p>
+      <div class="risk-input-grid">
+        <label>Hesap bakiyesi (€)<input id="riskBalance" type="number" min="1" step="0.01" value="160"></label>
+        <label>İşlem risk sınırı (%)<input id="riskPercent" type="number" min="0.1" max="2" step="0.1" value="2"></label>
+        <label>Giriş fiyatı (USD)<input id="riskEntry" type="number" min="0" step="0.01" placeholder="MT5 giriş fiyatı"></label>
+        <label>Stop-loss fiyatı (USD)<input id="riskStop" type="number" min="0" step="0.01" placeholder="İlk SL fiyatı"></label>
+        <label>XM sözleşme büyüklüğü (ons/lot)<input id="riskContract" type="number" min="0" step="0.01" placeholder="XM spesifikasyonu"></label>
+        <label>USD → EUR dönüşümü<input id="riskFx" type="number" min="0" step="0.0001" placeholder="Güncel kur"></label>
+        <label>Minimum işlem hacmi (lot)<input id="riskMinVolume" type="number" min="0" step="0.001" placeholder="XM spesifikasyonu"></label>
+        <label>Hacim adımı (lot)<input id="riskVolumeStep" type="number" min="0" step="0.001" placeholder="XM spesifikasyonu"></label>
+        <label>1 lot toplam tur maliyeti (€)<input id="riskCost" type="number" min="0" step="0.01" placeholder="Spread + komisyon + swap tahmini"></label>
+      </div>
+      <button class="connect-btn" id="riskCalculateBtn">Risk ve lot hesabını kontrol et</button>
+      <div class="risk-result-grid">
+        <div><span>RİSK BÜTÇESİ</span><strong id="riskBudgetValue">€3,20</strong></div>
+        <div><span>HESAPLANAN HACİM</span><strong id="riskVolumeValue">BLOKELİ</strong></div>
+        <div><span>TAHMİNİ TOPLAM RİSK</span><strong id="riskEstimateValue">—</strong></div>
+      </div>
+      <div id="riskStatus" class="journal-status">Lot büyüklüğü için doğrulanmış XM sözleşme ve maliyet bilgileri gerekli.</div>
+    </section>
+
+    <section class="signal-panel strategy-lab" id="strategy-lab">
+      <div class="section-head compact">
+        <div><div class="eyebrow">RESEARCH LAB · XAUUSD</div><h2>Strateji karşılaştırma laboratuvarı</h2></div>
+        <span class="pill blue">CANLI SİNYALDEN AYRI</span>
+      </div>
+      <p class="signal-muted">Beş sabit model aynı Twelve Data H1 mumları, tamamlanmış H4/D1 verileri ve maliyet varsayımlarıyla karşılaştırılır. Bu laboratuvar AL/SAT motorunu değiştirmez ve otomatik emir göndermez.</p>
+      <div class="strategy-controls">
+        <label>Dönem<select id="comparePeriod"><option value="EYLUL_KASIM">Bağımsız holdout · Eylül–Kasım</option><option value="ALL">Tüm dönemler</option><option value="MAYIS_HAZIRAN">Mayıs–Haziran</option><option value="TEMMUZ_AGUSTOS">Temmuz–Ağustos</option></select></label>
+        <label>Kayma / yön<select id="compareSlippage"><option value="0.2">$0,20 · ihtiyatlı</option><option value="0.1">$0,10 · düşük</option></select></label>
+        <button class="connect-btn" id="compareRunBtn">30 test sonucunu güncelle</button>
+      </div>
+      <div id="compareStatus" class="journal-status">Henüz bu oturumda çalıştırılmadı. Çalıştırma 3 tarihsel Twelve Data isteği kullanır; tekrarlar API kotasını korumak için 5 dakika sınırlandırılır.</div>
+      <div id="compareMeta" class="signal-muted"></div>
+      <div id="compareSummary" class="risk-grid"></div>
+      <div id="compareResults" class="comparison-results"><p class="signal-muted">Sonuçları görmek için karşılaştırmayı çalıştır.</p></div>
+      <div id="compareDecision" class="comparison-decision"></div>
+      <p class="risk-note">Önemli: 30 işlem yalnızca asgari raporlama eşiğidir, istatistiksel kanıt değildir. Son holdout dönemine bakarak eşik değiştirmek bu dönemin bağımsızlığını bozar. Komisyon, swap ve XM'in gerçek bid/ask verisi doğrulanmadı; tarihsel WR canlı kazanma olasılığı olarak gösterilmez.</p>
+    </section>
+
     <section class="journal-panel" id="manual-journal">
       <div class="section-head compact">
         <div><div class="eyebrow">MANUAL TRADE JOURNAL</div><h2>Manuel işlem kaydı</h2></div>
@@ -124,11 +170,12 @@
       <div id="journalHistory" class="journal-records"></div>
     </section>
 
-    <footer><span>QUANT PRO · v0.8.36 · XAUUSD ONLY</span><span>Yalnızca analiz · Otomatik emir yok · Trade-ready değil</span></footer>
+    <footer><span>QUANT PRO · v0.8.37 · XAUUSD ONLY</span><span>Yalnızca analiz · Otomatik emir yok · Trade-ready değil</span></footer>
   </main>
 
-  <script src="forward-archive.js?v=0.8.36"></script>
-  <script src="signal-notification-policy.js?v=0.8.36"></script>
-  <script src="app.js?v=0.8.36"></script>
+  <script src="forward-archive.js?v=0.8.37"></script>
+  <script src="risk-calculator.js?v=0.8.37"></script>
+  <script src="signal-notification-policy.js?v=0.8.37"></script>
+  <script src="app.js?v=0.8.37"></script>
 </body>
 </html>
