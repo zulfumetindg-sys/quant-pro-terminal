@@ -187,7 +187,6 @@ function run({bidFile,askFile,slippage=[0.10,0.20],provider="Dukascopy public ti
     const hours=(paired.paired[i].time-paired.paired[i-1].time)/3600000;
     if(hours>72)gaps.push({from:new Date(paired.paired[i-1].time).toISOString(),to:new Date(paired.paired[i].time).toISOString(),hours});
   }
-  if(gaps.length>0)throw new Error("DATA_CONTAINS_GAPS_OVER_72H:" + gaps.length);
   const scenarios=slippage.map(x=>executableBacktest(paired.paired,x));
   return {
     engine:"QUANT_PRO_BID_ASK_RESEARCH_V1",
@@ -196,7 +195,9 @@ function run({bidFile,askFile,slippage=[0.10,0.20],provider="Dukascopy public ti
     symbol:"XAUUSD",timeframe:"H1 signals + completed H4 confirmation",
     sourceFiles:{bid:path.basename(bidFile),ask:path.basename(askFile)},
     dataQuality:{...paired.quality,bidInvalidRows:bid.invalidRows,askInvalidRows:ask.invalidRows,
-      bidDuplicateRows:bid.duplicateRows,askDuplicateRows:ask.duplicateRows,gapsOver72Hours:gaps.length},
+      bidDuplicateRows:bid.duplicateRows,askDuplicateRows:ask.duplicateRows,
+      gapsOver72Hours:gaps.length,largeGaps:gaps,
+      gapPolicy:"No synthetic candles are inserted; new entries require the immediately following H1 bar. Open positions are marked against the first available post-gap bid/ask bar with opening-gap stop handling."},
     costModel:{spread:"Observed paired bid/ask OHLC; no fixed spread assumption",
       slippage:"Explicit per-side stress scenarios",commission:"NOT_INCLUDED_UNVERIFIED",
       swap:"NOT_INCLUDED_UNVERIFIED",XMParity:"NOT_VERIFIED"},
