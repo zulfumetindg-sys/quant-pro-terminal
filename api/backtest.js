@@ -266,7 +266,9 @@ function getSignal(candles, h4, indicators, i, h4Index, options = {}) {
 }
 
 function calculateTrade(candles, i, signal, slippage, maxIndex, forceCloseAtEnd, spreadUSD = SPREAD_USD) {
-  const halfSpread = spreadUSD / 2;
+  const fallbackHalfSpread = spreadUSD / 2;
+  const halfSpreadAt = candle => Number.isFinite(candle.spreadUSD) && candle.spreadUSD >= 0
+    ? candle.spreadUSD / 2 : fallbackHalfSpread;
   const { side, atr } = signal;
 
   // Signal is confirmed at candle i close; execution is modeled at
@@ -277,9 +279,10 @@ function calculateTrade(candles, i, signal, slippage, maxIndex, forceCloseAtEnd,
     Math.abs(executionReference) * 0.001
   );
 
+  const entryHalfSpread = halfSpreadAt(candles[i + 1]);
   const entry = side === "BUY"
-    ? executionReference + halfSpread + slippage
-    : executionReference - halfSpread - slippage;
+    ? executionReference + entryHalfSpread + slippage
+    : executionReference - entryHalfSpread - slippage;
 
   // Define SL/TP from the actual cost-adjusted entry so 1R is the
   // true entry-to-stop distance, not the pre-cost signal reference.
@@ -296,6 +299,7 @@ function calculateTrade(candles, i, signal, slippage, maxIndex, forceCloseAtEnd,
 
   for (let j = i + 1; j <= maxIndex; j++) {
     const candle = candles[j];
+    const halfSpread = halfSpreadAt(candle);
 
     const hitSL = side === "BUY"
       ? candle.low - halfSpread <= sl
@@ -346,6 +350,8 @@ function calculateTrade(candles, i, signal, slippage, maxIndex, forceCloseAtEnd,
       trendDiagnostics: signal.trendDiagnostics || null,
       signalTime: new Date(candles[i].time + 3600000).toISOString(),
       entryReference: executionReference,
+      entrySpreadUSD: entryHalfSpread * 2,
+      exitSpreadUSD: halfSpread * 2,
       entry,
       stopLoss: sl,
       takeProfit: tp,
@@ -358,9 +364,10 @@ function calculateTrade(candles, i, signal, slippage, maxIndex, forceCloseAtEnd,
   }
 
   const last = candles[maxIndex];
+  const lastHalfSpread = halfSpreadAt(last);
   const markPrice = side === "BUY"
-    ? last.close - halfSpread - slippage
-    : last.close + halfSpread + slippage;
+    ? last.close - lastHalfSpread - slippage
+    : last.close + lastHalfSpread + slippage;
 
   return {
     open: true,
@@ -444,6 +451,7 @@ function normalizeHistoricalCandles(values, now = Date.now()) {
   for (const x of Array.isArray(values) ? values : []) {
     const candle = {
       time: parseTime(x.datetime),
+      spreadUSD: x.spreadUSD === undefined || x.spreadUSD === "" ? null : Number(x.spreadUSD),
       open: Number(x.open),
       high: Number(x.high),
       low: Number(x.low),
