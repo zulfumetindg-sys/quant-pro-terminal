@@ -23,6 +23,44 @@ function candles(count=24*70) {
   return out;
 }
 
+
+test("H4 Bollinger candidate only accepts a completed London-session upside breakout with expanded D1 ATR",()=>{
+  const start=Date.UTC(2026,0,1,8), h4=[];
+  for(let i=0;i<121;i++){
+    const time=start+i*4*3600000, close=i===120?2020:2000;
+    h4.push({time,end:time+4*3600000,open:2000,high:i===120?2021:2001,
+      low:i===120?1999:1999,close});
+  }
+  const d1=[]; let p=2000;
+  for(let i=0;i<121;i++){
+    const range=i>=108?8:2, time=Date.UTC(2026,0,1)+i*86400000;
+    d1.push({time,end:time+86400000,open:p,high:p+range/2,low:p-range/2,close:p});
+  }
+  const result=engine.h4BollingerSignal(h4,d1,120,120);
+  assert.equal(result.gate,null);
+  assert.equal(result.signal.side,"BUY");
+  assert.ok(result.signal.stop<h4[120].low);
+});
+
+test("H4 Bollinger candidate blocks missing D1 ATR100 history and non-London signals",()=>{
+  const start=Date.UTC(2026,0,1,20), h4=[];
+  for(let i=0;i<121;i++){
+    const time=start+i*4*3600000, close=i===120?2020:2000;
+    h4.push({time,end:time+4*3600000,open:2000,high:close+1,low:1999,close});
+  }
+  const d1=[]; for(let i=0;i<121;i++){const time=Date.UTC(2026,0,1)+i*86400000;d1.push({time,end:time+86400000,open:2000,high:2001,low:1999,close:2000});}
+  assert.equal(engine.h4BollingerSignal(h4,d1,120,80).gate,"D1_ATR100_WARMUP");
+  assert.equal(engine.h4BollingerSignal(h4,d1,120,120).gate,"OUTSIDE_LONDON_SESSION");
+});
+
+test("rolling ATR and Bollinger calculations have explicit warmup",()=>{
+  const bars=Array.from({length:25},(_,i)=>({open:100,high:101,low:99,close:100+i*0.1}));
+  assert.equal(engine.rollingAtr(bars,14)[13],null);
+  assert.ok(Number.isFinite(engine.rollingAtr(bars,14)[14]));
+  assert.equal(engine.bollingerAt(bars,18),null);
+  assert.ok(engine.bollingerAt(bars,19).upper>engine.bollingerAt(bars,19).middle);
+});
+
 test("D1 aggregation uses completed UTC-day buckets and correct OHLC",()=>{
   const h1=candles();
   const d1=engine.aggregateD1(h1);
@@ -55,8 +93,8 @@ test("metrics include expectancy, profit factor, drawdown and losing streak",()=
 
 test("comparison exposes five fixed strategy variants and both cost stresses",()=>{
   const result=engine.runComparison(candles());
-  assert.equal(result.strategySet.length,5);
-  assert.ok(result.results.length>=5*3*2);
+  assert.equal(result.strategySet.length,6);
+  assert.ok(result.results.length>=6*3*2);
   assert.equal(result.executionStatus,"RESEARCH_ONLY_NOT_TRADE_READY");
   assert.ok(result.results.every(x=>x.slippagePerSideUSD===0.1||x.slippagePerSideUSD===0.2));
 });
@@ -112,8 +150,8 @@ test("comparison API mode returns five models across three periods without chang
     if(oldKey===undefined) delete process.env.TWELVE_DATA_API_KEY; else process.env.TWELVE_DATA_API_KEY=oldKey;
   }
   assert.equal(response.code,200);
-  assert.equal(response.body.results.length,30);
-  assert.equal(response.body.strategySet.length,5);
+  assert.equal(response.body.results.length,36);
+  assert.equal(response.body.strategySet.length,6);
   assert.equal(response.body.walkForwardProtocol.untouchedHoldoutPeriod,"EYLUL_KASIM");
   assert.equal(response.body.executionStatus,"RESEARCH_ONLY_NOT_TRADE_READY");
 });
