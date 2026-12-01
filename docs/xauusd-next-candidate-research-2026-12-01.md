@@ -72,3 +72,27 @@ On 2026-12-01, the deployed Twelve Data signal endpoint returned HTTP 502 becaus
 RESEARCH ONLY — NOT TRADE READY.
 
 No candidate in this note has been independently replicated in QUANT PRO yet. No reported external performance has been copied into the live signal engine. Production branch remains untouched.
+
+
+## Added candidate C — H4 Bollinger breakout (2026-12-01)
+
+Candidate C is implemented in the isolated comparison engine only. It does not feed the live signal engine.
+
+Frozen replication rules:
+- Use completed H4 candles built from four consecutive completed UTC H1 bars.
+- Long only: H4 close must be strictly above the upper Bollinger band, period 20 and population standard deviation 2.
+- Volatility gate: latest completed UTC D1 ATR(14) must be greater than D1 ATR(100). Both ATRs are simple moving averages of true range in this implementation; this is an explicit reproducible proxy because the vendor's exact ATR smoothing convention is not published.
+- The signal H4 candle must open at 08:00, 12:00, or 16:00 UTC (London session 08:00–17:00).
+- Stop: signal H4 low minus 0.25 × H4 ATR(14).
+- Target: 1.5R.
+- Entry: next completed H4 open plus half assumed spread and slippage. This deliberately avoids the vendor's same-signal-close fill and is therefore a different, more conservative execution proxy.
+- One trade at a time; stop-first on intrabar collisions; stop gaps filled at worse open; maximum hold 72 hours.
+- Commission and swap remain excluded/unverified.
+
+The comparison endpoint now includes six models and 36 rows (six models × three periods × two slippage cases). The H4 candidate requires at least 101 completed D1 bars before a scored period. Its H1 data request buffer was extended from 80 to 120 calendar days to support this warmup. If a period fails warmup or continuity, it returns no performance metrics.
+
+Important limitations:
+- The source vendor reports 168 trades, PF 1.97 and 58.3% wins for its own implementation, but it says the strategy was selected from 792 variants. Those statistics are not QUANT PRO results and are not imported.
+- QUANT PRO's current history request covers only the configured 2026 comparison windows, not the vendor's 2020–2026 full history. This implementation is an initial replication on available windows, not a long-cycle validation.
+- Actual XM MT5 bid/ask, commission, swap, and candle alignment remain unverified.
+- Candidate C remains research-only and cannot generate live AL signals.
