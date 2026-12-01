@@ -136,6 +136,34 @@ function calculateTradeBid(candles, i, signal, slippage, maxIndex, forceCloseAtE
   return { open: true, side, entry, stopLoss: sl, takeProfit: tp, status: "OPEN_NOT_COUNTED" };
 }
 
+
+function blockBootstrapExpectancyCI(trades, replicates = 2000, blockLength = 10, seed = 20261201) {
+  const values = trades.map(t => t.netR).filter(Number.isFinite);
+  if (!values.length) return { lower95: null, upper95: null, replicates: 0, blockLength, method: "CIRCULAR_MOVING_BLOCK_BOOTSTRAP" };
+  let state = seed >>> 0;
+  const random = () => {
+    state ^= state << 13; state ^= state >>> 17; state ^= state << 5;
+    return (state >>> 0) / 4294967296;
+  };
+  const means = [];
+  for (let b = 0; b < replicates; b++) {
+    let total = 0, count = 0;
+    while (count < values.length) {
+      const start = Math.floor(random() * values.length);
+      for (let k = 0; k < blockLength && count < values.length; k++) {
+        total += values[(start + k) % values.length];
+        count++;
+      }
+    }
+    means.push(total / values.length);
+  }
+  means.sort((a,b)=>a-b);
+  const quantile = p => means[Math.min(means.length-1,Math.max(0,Math.floor(p*(means.length-1))))];
+  return { lower95:+quantile(0.025).toFixed(4), upper95:+quantile(0.975).toFixed(4),
+    replicates, blockLength, method:"CIRCULAR_MOVING_BLOCK_BOOTSTRAP",
+    interpretation:"UNCERTAINTY_ESTIMATE_NOT_A_LIVE_WIN_PROBABILITY" };
+}
+
 function runOne(candles, h4, indicators, strategy, period, spreadUSD, slippage) {
   const start=Date.parse(period.start), end=Date.parse(period.end);
   const warm= candles.filter(c=>c.time+3600000<=start);
@@ -214,4 +242,4 @@ function run(file, outputFile) {
   return report;
 }
 if(require.main===module) run(process.argv[2]||"/tmp/XAUUSD_secondary_h1.csv",process.argv[3]||"reports/entry-strategy-comparison.json");
-module.exports={STRATEGIES,PERIODS,strategySignal,calculateTradeBid,metrics,runOne,run};
+module.exports={STRATEGIES,PERIODS,strategySignal,calculateTradeBid,metrics,blockBootstrapExpectancyCI,runOne,run};
