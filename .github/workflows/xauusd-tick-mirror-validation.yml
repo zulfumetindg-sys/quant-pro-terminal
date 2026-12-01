@@ -45,5 +45,6 @@ jobs:
             data/tick-mirror/xauusd_bid_ask_h1_2024_2025.csv
             data/tick-mirror/xauusd_bid_ask_h4_2024_2025.csv
             data/tick-mirror/xauusd_bid_h1_2024_2025.csv
-            data/tick-mirror/xauusd_ask_h1_2024_2025.csv\n            reports/xauusd-paired-bid-ask-backtest.json
+            data/tick-mirror/xauusd_ask_h1_2024_2025.csv
+            reports/xauusd-paired-bid-ask-backtest.json
           retention-days: 30
