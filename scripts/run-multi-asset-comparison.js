@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const engine = require("../api/backtest").__test;
 
-const SYMBOLS = ["EURUSD", "USDJPY", "NAS100", "GER40", "XAGUSD", "WTI"];
+const SYMBOLS = ["XAUUSD", "EURUSD", "USDJPY", "NAS100", "GER40", "XAGUSD", "WTI"];
 const STRATEGIES = ["BASELINE_EMA_MACD", "PULLBACK_RECLAIM_EMA20", "BREAKOUT_20_H1"];
 const PERIODS = [
   {name:"2022",start:"2022-01-01T00:00:00Z",end:"2023-01-01T00:00:00Z",partition:"DEVELOPMENT"},
