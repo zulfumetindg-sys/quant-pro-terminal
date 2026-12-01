@@ -179,7 +179,7 @@ function runComparison(candles, now=Date.now()) {
     execution:{entry:"NEXT_H1_OPEN",spreadUSD:SPREAD_USD,slippagePerSideUSD:SLIPPAGES,
       stop:"max(ATR14 x 1.5, 0.10% of entry)",target:"2R",maxHoldHours:MAX_HOLD_HOURS,
       commission:"NOT_INCLUDED_UNVERIFIED",swap:"NOT_INCLUDED_UNVERIFIED"},
-    results,executionStatus:"RESEARCH_ONLY_NOT_TRADE_READY",
+    results:labelledResults,executionStatus:"RESEARCH_ONLY_NOT_TRADE_READY",
     warning:"Historical OHLC simulation only. Commission/swap and XM bid/ask execution are unverified. Historical results are not live win probability."
   };
 }
