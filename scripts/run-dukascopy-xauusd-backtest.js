@@ -224,7 +224,7 @@ if(require.main===module){
   try{
     const args=parseArgs(process.argv.slice(2));
     const report=run(args),json=JSON.stringify(report,null,2);
-    if(args.outFile)fs.writeFileSync(args.outFile,json+"\n");
+    if(args.outFile){fs.mkdirSync(path.dirname(args.outFile),{recursive:true});fs.writeFileSync(args.outFile,json+"\n");}
     process.stdout.write(json+"\n");
   }catch(error){process.stderr.write("DUKASCOPY_BACKTEST_ERROR: "+error.message+"\n");process.exitCode=1;}
 }
