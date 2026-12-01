@@ -82,10 +82,11 @@ function run(file, outputFile) {
   const periods = completedCalendarYears(candles);
   if (!periods.length) throw new Error("NO_COMPLETED_CALENDAR_YEAR_WITH_POST_PERIOD_DATA");
 
+  const spreads = [0.30, 0.50, 0.70];
   const slippages = [0.10, 0.20, 0.30, 0.50];
-  const scenarios = slippages.map(slippage => {
+  const scenarios = spreads.flatMap(spreadUSD => slippages.map(slippage => {
     const results = periods.map(period => engine.runBacktest(
-      candles, h4, indicators, slippage, period, Date.now(), { includeTrades: true }
+      candles, h4, indicators, slippage, period, Date.now(), { includeTrades: true, spreadUSD }
     ));
     const valid = results.filter(r => r.periodStatus === "PERIOD_COMPLETE" &&
       r.warmupComplete === true && r.continuityComplete === true && Array.isArray(r.closedTrades));
@@ -98,7 +99,7 @@ function run(file, outputFile) {
     const trades = valid.flatMap(r => r.closedTrades.map(t => ({ ...t, period: r.period })));
     return {
       slippagePerSideUSD: slippage,
-      spreadUSD: 0.30,
+      spreadUSD,
       validYearCount: valid.length,
       requestedYearCount: periods.length,
       excludedPeriods: excluded,
@@ -110,7 +111,7 @@ function run(file, outputFile) {
         warning: r.warning || null
       }))
     };
-  });
+  }));
 
   const report = {
     report: "QUANT_PRO_FIXED_RULES_CALENDAR_YEAR_WALK_FORWARD",
@@ -123,8 +124,10 @@ function run(file, outputFile) {
     firstCandle: new Date(candles[0].time).toISOString(),
     lastCandle: new Date(candles[candles.length - 1].time).toISOString(),
     periodPolicy: "FULL_CALENDAR_YEARS_ONLY; EACH_YEAR_HAS_PRIOR_WARMUP; NO_PARAMETER_OPTIMIZATION",
-    executionModel: "NEXT_H1_OPEN_PROXY; MID_OHLC; SPREAD_ASSUMED_0.30_USD; SLIPPAGE_PER_SIDE_STRESSED",
+    executionModel: "NEXT_H1_OPEN_PROXY; MID_OHLC; SPREAD_STRESSED_AT_0.30_0.50_0.70_USD; SLIPPAGE_PER_SIDE_STRESSED",
     commissionIncluded: false,
+    spreadScenariosUSD: spreads,
+    slippageScenariosPerSideUSD: slippages,
     xmExecutionParityVerified: false,
     scenarios,
     historicalWinProbability: "UNAVAILABLE_UNTIL_DATA_AND_EXECUTION_PARITY_ARE_VERIFIED",
