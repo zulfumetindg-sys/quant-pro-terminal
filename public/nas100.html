@@ -21,7 +21,7 @@ button{border:1px solid #345174;background:#1a2e49;color:#eaf3ff;border-radius:1
 @media(max-width:420px){main{padding:18px 12px 36px}.grid{gap:8px}.metric{padding:11px}.metric b{font-size:17px}h1{font-size:23px}}
 </style></head>
 <body><header><div><div class="brand">Q QUANT <span>PRO</span></div><div class="sub">NASDAQ 100 SIGNAL TERMINAL</div></div><div class="sub">NAS100 ONLY</div></header>
-<main><section class="top"><div><div class="eyebrow">ABD ENDEKSİ · NAS100</div><h1>NAS100 işlem paneli</h1><p class="muted">H1 sinyal + tamamlanmış H4 yön onayı · EMA 20/50 · MACD 12/26/9</p></div><button id="refresh">↻ Veriyi yenile</button></section>
+<main><section class="top"><div><div class="eyebrow">ABD ENDEKSİ · NAS100</div><h1>NAS100 işlem paneli</h1><p class="muted">H1 20 mum kırılımı + tamamlanmış H4 yön onayı · EMA 20/50 · MACD 12/26/9</p></div><button id="refresh">↻ Veriyi yenile</button></section>
 <section class="card"><div class="eyebrow">CANLI SİNYAL</div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px"><span id="status" class="status">VERİ BEKLENİYOR</span><span class="sub" id="stamp">—</span></div>
 <div class="price" id="price">—</div><div class="grid">
 <div class="metric"><small>GİRİŞ</small><b id="entry">—</b></div><div class="metric"><small>STOP LOSS</small><b id="sl">—</b></div>
@@ -32,10 +32,10 @@ button{border:1px solid #345174;background:#1a2e49;color:#eaf3ff;border-radius:1
 <div class="row"><span>MACD histogramı</span><b id="macd">—</b></div><div class="row"><span>ATR 14</span><b id="atr">—</b></div>
 <div class="row"><span>H1 / H4 mum sayısı</span><b id="bars">—</b></div></section>
 <section class="card"><div class="eyebrow">GEÇMİŞ TEST · REFERANS</div><div class="grid">
-<div class="metric"><small>İŞLEM SAYISI</small><b>803</b></div><div class="metric"><small>GEÇMİŞ KAZANMA ORANI</small><b>36,24%</b></div>
-<div class="metric"><small>NET SONUÇ</small><b class="green">+46,70R</b></div><div class="metric"><small>TEST DÖNEMİ</small><b>2024–2026 YTD</b></div></div>
-<p class="warn">Bu test Dukascopy USATECHIDXUSD NAS100 proxy verisiyle yapılmıştır. Sıfır spread, kayma ve komisyon varsayar. Canlı NDX verisiyle birebir aynı fiyat akışı değildir; %36,24 oranı bu nedenle mevcut sinyalin kazanma olasılığı olarak yorumlanamaz.</p></section>
-<section class="card"><div class="eyebrow">SİSTEM KURALLARI</div><p class="warn">Yalnızca H1 ve tamamlanmış H4 mumları kullanılır. H1 EMA 20/50 yönü, H4 EMA 8/20 yönü ve MACD histogramı aynı yönde değilse İŞLEM YOK gösterilir. SL: 1,5 × ATR(14). TP1: 1R · TP2: 2R. Otomatik emir gönderilmez.</p><p class="warn">Twelve Data NDX endeks verisine erişim hesabın planına bağlı olabilir. Veri, zaman damgası veya piyasa durumu doğrulanamazsa eski sinyal gösterilmez.</p></section>
+<div class="metric"><small>İŞLEM SAYISI</small><b>443</b></div><div class="metric"><small>GEÇMİŞ KAZANMA ORANI</small><b>39,73%</b></div>
+<div class="metric"><small>PROFIT FACTOR</small><b>1,278</b></div><div class="metric"><small>NET SONUÇ</small><b class="green">+73,84R</b></div></div>
+<p class="warn">20 mum kırılımı testi: 2024–30.11.2026, 443 işlem, %39,73 kazanma, PF 1,278, +73,84R. 2026 YTD tek başına: 147 işlem, %36,05 kazanma, PF 1,073, +6,84R ve 18R maksimum düşüş. Dukascopy USATECHIDXUSD NAS100 proxy verisi; sıfır spread, kayma ve komisyon varsayımı. Canlı NDX fiyat akışı farklıdır; bu oran mevcut sinyalin kazanma olasılığı değildir.</p></section>
+<section class="card"><div class="eyebrow">SİSTEM KURALLARI</div><p class="warn">Yalnızca H1 ve tamamlanmış H4 mumları kullanılır. H1 EMA 20/50 yönü, önceki 20 tamamlanmış H1 mumunun tepe/dip kırılımı, H4 EMA 8/20 yönü ve MACD histogramı aynı yönde değilse İŞLEM YOK gösterilir. SL: 1,5 × ATR(14). TP1: 1R · TP2: 2R. Otomatik emir gönderilmez.</p><p class="warn">Twelve Data NDX endeks verisine erişim hesabın planına bağlı olabilir. Veri, zaman damgası veya piyasa durumu doğrulanamazsa eski sinyal gösterilmez.</p></section>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -46,6 +46,7 @@ const reasonText={
 "H1_H4_NOT_ALIGNED":"H1 ve H4 yönü uyuşmuyor. İşlem yok.",
 "MACD_NOT_CONFIRMED":"MACD histogramı yönü doğrulamıyor. İşlem yok.",
 "ENTRY_TOO_FAR_FROM_SIGNAL_CLOSE":"Fiyat, sinyal mumunun kapanışından %0,10'dan fazla uzaklaştı. Geç kalınmış giriş engellendi.",
+"BREAKOUT_NOT_CONFIRMED":"Son tamamlanmış H1 mumu önceki 20 mumun tepe/dip seviyesini kıramadı. İşlem yok.",
 "QUOTE_STALE_OR_UNVERIFIED":"Canlı fiyat zaman damgası güncel değil veya doğrulanamadı. İşlem yok.",
 "MARKET_CLOSED":"Piyasa kapalı. İşlem yok.",
 "H1_DATA_STALE":"Son tamamlanmış H1 mumu eski. İşlem yok.",
