@@ -97,6 +97,7 @@ function trainLogistic(rows,norm) {
   }
   return weights;
 }
+function quantile(values, q) { const a=[...values].sort((x,y)=>x-y); if(!a.length)return null; const p=(a.length-1)*q,lo=Math.floor(p),hi=Math.ceil(p); return +(a[lo]+(a[hi]-a[lo])*(p-lo)).toFixed(4); }
 function metrics(rows) {
   const wins=rows.filter(r=>r.netR>0), losses=rows.filter(r=>r.netR<=0);
   const gp=wins.reduce((s,r)=>s+r.netR,0), gl=-losses.reduce((s,r)=>s+r.netR,0);
@@ -147,7 +148,11 @@ function run(file,outputFile) {
     const scored=test.map(r=>({...r,probability:sigmoid(dot(weights,transform(r.features,norm)))}));
     const threshold=0.60;
     const selected=scored.filter(r=>r.probability>=threshold);
+    const scoreValues=scored.map(r=>r.probability);
+    const trainPositiveRate=+(train.filter(r=>r.label===1).length/train.length*100).toFixed(2);
     output.push({period:testPeriod,status:"OUT_OF_TIME_EVALUATION",trainingTrades:train.length,
+      trainingPositiveLabelRatePercent:trainPositiveRate,
+      scoreDistribution:{min:quantile(scoreValues,0),p25:quantile(scoreValues,0.25),median:quantile(scoreValues,0.5),p75:quantile(scoreValues,0.75),p90:quantile(scoreValues,0.9),max:quantile(scoreValues,1),countAtOrAboveThreshold:selected.length},
       testBaseline:metrics(test),threshold,selected:metrics(selected),
       selectedSampleMet:selected.length>=MIN_SELECTED_TRADES,
       model:"L2_REGULARIZED_LOGISTIC_REGRESSION",features:FEATURE_NAMES,
