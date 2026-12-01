@@ -38,6 +38,7 @@ test("Asia range breakout uses only the completed 00:00-05:00 UTC range and comp
 
 test("RSI2 pullback requires oversold-to-recovery crossing in completed H4 uptrend",()=>{
   const candles=Array.from({length:8},(_,i)=>({time:i*3600000,open:100,high:103,low:99,close:102}));
+  candles[6].open=102;
   const h4=Array.from({length:25},(_,i)=>({time:i*14400000,end:(i+1)*14400000,open:80+i,high:82+i,low:79+i,close:81+i}));
   const indicators={e20:Array(8).fill(101),e50:Array(8).fill(100),histogram:Array(8).fill(1),atr:Array(8).fill(2),rsi2:Array(8).fill(50)};
   indicators.rsi2[4]=8; indicators.rsi2[5]=14;
@@ -49,6 +50,7 @@ test("RSI2 pullback requires oversold-to-recovery crossing in completed H4 uptre
 
 test("EMA20 wick-reclaim requires prior close above EMA and a touch followed by close above",()=>{
   const candles=Array.from({length:8},(_,i)=>({time:i*3600000,open:100,high:103,low:99,close:102}));
+  candles[6].open=102;
   candles[5].low=100;
   const h4=Array.from({length:25},(_,i)=>({time:i*14400000,end:(i+1)*14400000,open:80+i,high:82+i,low:79+i,close:81+i}));
   const indicators={e20:Array(8).fill(101),e50:Array(8).fill(100),histogram:Array(8).fill(1),atr:Array(8).fill(2)};
