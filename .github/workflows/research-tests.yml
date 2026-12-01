@@ -44,6 +44,8 @@ jobs:
         run: node scripts/run-d1-confirmation-screen.js /tmp/XAUUSD_secondary_h1.csv reports/xauusd-d1-confirmation-screen.json
       - name: Screen trading sessions on development data only
         run: node scripts/run-session-screen.js /tmp/XAUUSD_secondary_h1.csv reports/xauusd-session-screen.json
+      - name: Screen trend exit policies on development data only
+        run: node scripts/run-exit-policy-screen.js /tmp/XAUUSD_secondary_h1.csv reports/xauusd-exit-policy-screen.json
       - name: Upload comparison report
         uses: actions/upload-artifact@v4
         with:
@@ -55,5 +57,6 @@ jobs:
             reports/xauusd-adx-regime-screen.json
             reports/xauusd-d1-confirmation-screen.json
             reports/xauusd-session-screen.json
+            reports/xauusd-exit-policy-screen.json
           if-no-files-found: error
           retention-days: 30
