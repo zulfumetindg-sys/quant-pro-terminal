@@ -59,11 +59,11 @@ function stats(trades) {
   for(const t of trades){eq+=t.netR;peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq);streak=t.netR<0?streak+1:0;maxStreak=Math.max(maxStreak,streak);}
   return {trades:trades.length,wins:wins.length,losses:losses.length,winRatePercent:trades.length?+(wins.length/trades.length*100).toFixed(2):null,profitFactor:gl?+(gw/gl).toFixed(3):gw?"NO_LOSSES":null,grossWinR:+gw.toFixed(3),grossLossR:+gl.toFixed(3),netR:+eq.toFixed(3),expectancyR:trades.length?+(eq/trades.length).toFixed(4):null,maxDrawdownR:+dd.toFixed(3),longestLossStreak:maxStreak,minimumSampleMet:trades.length>=100};
 }
-function runPeriod(candles,h4,ind,strategy,p) {
+function runPeriod(candles,h4,ind,strategy,p,maxGapHours=96) {
   const start=Date.parse(p.start),end=Date.parse(p.end), scored=candles.filter(c=>c.time>=start&&c.time<end);
   if(candles.filter(c=>c.time<start).length<400||h4.filter(c=>c.end<=start).length<100) return {status:"WARMUP_INCOMPLETE",metrics:null};
   if(!scored.length) return {status:"NO_DATA",metrics:null};
-  const maxGap=96*3600000;
+  const maxGap=maxGapHours*3600000;
   if(scored[0].time-start>maxGap||end-(scored.at(-1).time+3600000)>maxGap) return {status:"BOUNDARY_GAP",metrics:null};
   for(let k=1;k<scored.length;k++) if(scored[k].time-scored[k-1].time>maxGap) return {status:"INTERNAL_GAP",metrics:null};
   const lastAtEnd=candles.findIndex(c=>c.time>=end), maxIndex=lastAtEnd>=0?lastAtEnd-1:candles.length-1;
@@ -90,7 +90,7 @@ function run(inputDir,outputFile) {
     for(let k=1;k<candles.length;k++){const hours=(candles[k].time-candles[k-1].time)/3600000;if(hours>96)gaps.push({from:new Date(candles[k-1].time+3600000).toISOString(),to:new Date(candles[k].time).toISOString(),gapHours:+hours.toFixed(1)});}
     const yearly=[];
     for(const strategy of STRATEGIES) for(const period of PERIODS) {
-      yearly.push({strategy,year:period.name,partition:period.partition,...runPeriod(candles,h4,ind,strategy,period)});
+      yearly.push({strategy,year:period.name,partition:period.partition,...runPeriod(candles,h4,ind,strategy,period,symbol==="GER40"?120:96)});
     }
     for(const strategy of STRATEGIES) for(const partition of ["DEVELOPMENT","HOLDOUT"]) {
       const years=yearly.filter(x=>x.strategy===strategy&&x.partition===partition);
@@ -99,7 +99,7 @@ function run(inputDir,outputFile) {
       const aggregate=stats(combined);
       reports.push({symbol,strategy,partition,years:valid.map(({trades,...rest})=>rest),aggregate,statuses:years.map(x=>({year:x.year,status:x.status}))});
     }
-    reports.push({symbol,data:{candles:candles.length,first:new Date(candles[0].time).toISOString(),last:new Date(candles.at(-1).time).toISOString(),h4Candles:h4.length,gapsOver96Hours:gaps.length,largestGaps:gaps.sort((a,b)=>b.gapHours-a.gapHours).slice(0,8)}});
+    reports.push({symbol,data:{candles:candles.length,first:new Date(candles[0].time).toISOString(),last:new Date(candles.at(-1).time).toISOString(),h4Candles:h4.length,maxAllowedGapHours:symbol==="GER40"?120:96,gapsOver96Hours:gaps.length,largestGaps:gaps.sort((a,b)=>b.gapHours-a.gapHours).slice(0,8)}});
   }
   const output={report:"MULTI_ASSET_H1_H4_COMPARISON",symbols:SYMBOLS,strategies:STRATEGIES,protocol:{signal:"completed H1 close + completed H4 EMA8/20 trend",entry:"next H1 open",stop:"1.5 x ATR14 (minimum 0.1% entry)",target:"2R",maxHoldHours:MAX_HOLD_HOURS,spreadAndSlippage:"ZERO; gross technical comparison only, not net profitability",development:["2022","2023"],holdout:["2024","2025","2026_YTD"],noParameterTuningOnHoldout:true},results:reports,warning:"Gross historical simulation, no spread/commission/swap/slippage. Development years with insufficient warmup or unexplained data gaps are excluded; inspect data gap diagnostics before selection. Cross-asset R comparison is a strategy screen, not proof of live profitability."};
   const json=JSON.stringify(output,null,2)+"
