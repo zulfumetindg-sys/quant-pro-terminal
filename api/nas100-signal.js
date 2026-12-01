@@ -130,6 +130,9 @@ async function buildSignal(key) {
     return {...base,reason:"H1_H4_NOT_ALIGNED"};
   if((h1t.direction==="BUY"&&hist<=0)||(h1t.direction==="SELL"&&hist>=0))
     return {...base,reason:"MACD_NOT_CONFIRMED"};
+  const entryDistancePercent=Math.abs(price-h1t.close)/Math.abs(h1t.close)*100;
+  if(!Number.isFinite(entryDistancePercent)||entryDistancePercent>0.10)
+    return {...base,entryDistancePercent:Number.isFinite(entryDistancePercent)?Number(entryDistancePercent.toFixed(3)):null,reason:"ENTRY_TOO_FAR_FROM_SIGNAL_CLOSE"};
   const side=h1t.direction;
   const risk=Math.max(volatility*1.5,price*0.001);
   const entry=price,sl=side==="BUY"?entry-risk:entry+risk;
@@ -137,7 +140,7 @@ async function buildSignal(key) {
   const tp2=side==="BUY"?entry+2*risk:entry-2*risk;
   return {...base,status:side,reason:"ALL_FILTERS_PASSED",entry:Number(entry.toFixed(2)),
     sl:Number(sl.toFixed(2)),tp1:Number(tp1.toFixed(2)),tp2:Number(tp2.toFixed(2)),
-    riskReward:"1:2",entryDistancePercent:Number((Math.abs(price-h1t.close)/h1t.close*100).toFixed(3)),
+    riskReward:"1:2",entryDistancePercent:Number(entryDistancePercent.toFixed(3)),
     signalCandleClosedAt:new Date(h1.at(-1).time+3600000).toISOString(),
     historicalWinProbability:"NOT_A_SIGNAL_PROBABILITY"};
 }
