@@ -1,5 +1,6 @@
 
 const { measureVolatilityShock } = require("../lib/volatility");
+const { runComparison } = require("./strategy-comparison-engine");
 
 const SYMBOL = "XAU/USD";
 const STOP_ATR = 1.5;
@@ -840,6 +841,47 @@ module.exports = async function handler(req, res) {
 
   try {
     let candles = [];
+
+    if (mode === "compare") {
+      const candleMap = new Map();
+      for (const period of PERIODS) {
+        const start = Date.parse(period.start) - 60 * 86400000;
+        const end = Date.parse(period.end);
+        const formatUtc = value => new Date(value).toISOString().slice(0, 19).replace("T", " ");
+        const url = new URL("https://api.twelvedata.com/time_series");
+        url.searchParams.set("symbol", SYMBOL);
+        url.searchParams.set("interval", "1h");
+        url.searchParams.set("timezone", "UTC");
+        url.searchParams.set("order", "ASC");
+        url.searchParams.set("start_date", formatUtc(start));
+        url.searchParams.set("end_date", formatUtc(end));
+        const response = await fetch(url, { headers: { Authorization: "apikey " + key } });
+        const body = await response.json();
+        if (!response.ok || body.status === "error" || !Array.isArray(body.values)) {
+          return res.status(502).json({
+            ok: false, error: "HISTORICAL_DATA_ERROR", period: period.name,
+            message: body.message || "Twelve Data verisi alınamadı."
+          });
+        }
+        for (const candle of normalizeHistoricalCandles(body.values)) {
+          candleMap.set(candle.time, candle);
+        }
+      }
+      candles = [...candleMap.values()].sort((a, b) => a.time - b.time);
+      if (candles.length < 500) {
+        return res.status(422).json({ ok: false, error: "INSUFFICIENT_HISTORY", candleCount: candles.length });
+      }
+      const comparison = runComparison(candles);
+      return res.status(200).json({
+        ok: true, schemaVersion: 1, ...comparison,
+        walkForwardProtocol: {
+          developmentPeriods: ["MAYIS_HAZIRAN", "TEMMUZ_AGUSTOS"],
+          untouchedHoldoutPeriod: "EYLUL_KASIM",
+          note: "Parametre optimizasyonu yapılmaz. Son dönem önceden tanımlı kurallar için holdout olarak raporlanır. Sonuçlara bakıp eşik değiştirilirse bağımsız holdout niteliği kaybolur."
+        },
+        generatedAt: new Date().toISOString()
+      });
+    }
 
     if (mode === "forward") {
       const url = new URL("https://api.twelvedata.com/time_series");
