@@ -3,7 +3,13 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const engine=require("../lib/strategy-comparison-engine");
 
-function strongTrendCandles(count=24*80) {\n  const out=[]; const start=Date.UTC(2026,0,1); let p=2000;\n  for(let i=0;i<count;i++){const open=p,close=p+(0.1+i*0.0002);out.push({time:start+i*3600000,open,high:close+0.05,low:open-0.05,close});p=close;}\n  return out;\n}\n\nfunction candles(count=24*70) {
+function strongTrendCandles(count=24*80) {
+  const out=[]; const start=Date.UTC(2026,0,1); let p=2000;
+  for(let i=0;i<count;i++){const open=p,close=p+(0.1+i*0.0002);out.push({time:start+i*3600000,open,high:close+0.05,low:open-0.05,close});p=close;}
+  return out;
+}
+
+function candles(count=24*70) {
   const out=[];
   const start=Date.UTC(2026,0,1);
   let p=2000;
