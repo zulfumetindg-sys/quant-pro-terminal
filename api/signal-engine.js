@@ -478,7 +478,7 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles) {
 
   const entryFields = {
     entry: currentPrice,
-    entryReference: "TWELVE_DATA_LAST_1MIN_CANDLE_CLOSE",
+    entryReference: "INDEPENDENT_PROVIDER_LAST_1MIN_CANDLE_CLOSE",
     signalReference: "LAST_COMPLETED_H1_CLOSE",
     entryDistancePercent: Number(distance.toFixed(4))
   };
@@ -579,7 +579,7 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles) {
     tp: Number(tp.toFixed(3)),
     ...getRiskRewardDisclosure(),
     riskReward: `1:${TARGET_R.toFixed(1)}`,
-    riskRewardBasis: "GROSS_BEFORE_SPREAD_SLIPPAGE_AND_COMMISSION",
+    riskRewardBasis: "TECHNICAL_PRICE_LEVELS_ONLY",
     entryModelWarning:
       "Giriş seviyesi bağımsız piyasa veri sağlayıcısının son 1 dakikalık mum kapanışından alınır. Bu değer teknik referanstır; anlık tick fiyatı garantisi değildir. Giriş mesafesi son tamamlanmış H1 kapanışına göre hesaplanır."
   };
