@@ -265,10 +265,12 @@ function getSignal(candles, h4, indicators, i, h4Index, options = {}) {
   };
 }
 
-function calculateTrade(candles, i, signal, slippage, maxIndex, forceCloseAtEnd, spreadUSD = SPREAD_USD) {
+function calculateTrade(candles, i, signal, slippage, maxIndex, forceCloseAtEnd, spreadUSD = SPREAD_USD, spreadMultiplier = 1) {
   const fallbackHalfSpread = spreadUSD / 2;
+  const safeSpreadMultiplier = Number.isFinite(spreadMultiplier) && spreadMultiplier >= 0
+    ? spreadMultiplier : 1;
   const halfSpreadAt = candle => Number.isFinite(candle.spreadUSD) && candle.spreadUSD >= 0
-    ? candle.spreadUSD / 2 : fallbackHalfSpread;
+    ? candle.spreadUSD * safeSpreadMultiplier / 2 : fallbackHalfSpread;
   const { side, atr } = signal;
 
   // Signal is confirmed at candle i close; execution is modeled at
@@ -585,7 +587,8 @@ function runBacktest(candles, h4, indicators, slippage, period, now = Date.now()
     const spreadUSD = Number.isFinite(options.spreadUSD) && options.spreadUSD >= 0
       ? options.spreadUSD : SPREAD_USD;
     const trade = calculateTrade(
-      candles, i, signal, slippage, lastIndex, periodComplete, spreadUSD
+      candles, i, signal, slippage, lastIndex, periodComplete, spreadUSD,
+      Number.isFinite(options.spreadMultiplier) ? options.spreadMultiplier : 1
     );
 
     if (trade.open) {
@@ -606,7 +609,8 @@ function runBacktest(candles, h4, indicators, slippage, period, now = Date.now()
     periodStatus: periodComplete ? "PERIOD_COMPLETE" : "PERIOD_STILL_RUNNING",
     warmupComplete: true,
     continuityComplete: true,
-    spreadUSD: SPREAD_USD,
+    spreadUSD: Number.isFinite(options.spreadUSD) ? options.spreadUSD : SPREAD_USD,
+    observedSpreadMultiplier: Number.isFinite(options.spreadMultiplier) ? options.spreadMultiplier : 1,
     slippagePerSideUSD: slippage,
     entryReference: "NEXT_H1_OPEN_AFTER_SIGNAL",
     stopATR: STOP_ATR,
