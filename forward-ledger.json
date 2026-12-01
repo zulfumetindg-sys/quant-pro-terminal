@@ -3,7 +3,7 @@
   "symbol": "XAUUSD",
   "timeframe": "H1 + COMPLETED H4",
   "startTime": "2026-11-26T20:00:00.000Z",
-  "lastCheckedAt": "2026-12-01T14:27:10.017Z",
+  "lastCheckedAt": "2026-12-01T20:24:59.411Z",
   "lastError": null,
   "checks": [
     {
@@ -1209,6 +1209,72 @@
             "insufficientSample": true
           },
           "openTrade": null
+        }
+      ]
+    },
+    {
+      "checkedAt": "2026-12-01T20:24:59.411Z",
+      "ok": true,
+      "forwardCandleCount": 120,
+      "warmupComplete": true,
+      "results": [
+        {
+          "slippagePerSideUSD": 0.1,
+          "status": "COLLECTING_MINIMUM_30_CLOSED_TRADES",
+          "closedTradeMetrics": {
+            "tradeCount": 5,
+            "winCount": 1,
+            "lossCount": 4,
+            "winRatePercent": 20,
+            "profitFactor": 0.493,
+            "netProfitR": -2.05,
+            "maxDrawdownR": 4.05,
+            "averageR": -0.411,
+            "grossWinR": 1.995,
+            "grossLossR": 4.05,
+            "insufficientSample": true
+          },
+          "openTrade": {
+            "open": true,
+            "side": "SELL",
+            "signalTime": "2026-12-01T16:00:00.000Z",
+            "entryReference": 3608.58031,
+            "entry": 3608.33031,
+            "stopLoss": 3641.7590775,
+            "takeProfit": 3541.4727749999997,
+            "lastPrice": 3617.1729,
+            "unrealizedR": -0.272,
+            "status": "OPEN_NOT_COUNTED"
+          }
+        },
+        {
+          "slippagePerSideUSD": 0.2,
+          "status": "COLLECTING_MINIMUM_30_CLOSED_TRADES",
+          "closedTradeMetrics": {
+            "tradeCount": 5,
+            "winCount": 1,
+            "lossCount": 4,
+            "winRatePercent": 20,
+            "profitFactor": 0.485,
+            "netProfitR": -2.11,
+            "maxDrawdownR": 4.1,
+            "averageR": -0.422,
+            "grossWinR": 1.989,
+            "grossLossR": 4.1,
+            "insufficientSample": true
+          },
+          "openTrade": {
+            "open": true,
+            "side": "SELL",
+            "signalTime": "2026-12-01T16:00:00.000Z",
+            "entryReference": 3608.58031,
+            "entry": 3608.23031,
+            "stopLoss": 3641.6590775,
+            "takeProfit": 3541.372775,
+            "lastPrice": 3617.1729,
+            "unrealizedR": -0.278,
+            "status": "OPEN_NOT_COUNTED"
+          }
         }
       ]
     }
