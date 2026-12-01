@@ -13,6 +13,8 @@ test("EV bid/ask OHLC is converted to mid OHLC and sorted by UTC epoch", () => {
   assert.equal(result.candles[0].open, 8.1);
   assert.equal(result.candles[1].close, 11.1);
   assert.equal(result.bidAskRows, 2);
+  assert.equal(result.observedOpenSpreadUSD.median, 0.2);
+  assert.equal(result.observedOpenSpreadUSD.sampleCount, 2);
 });
 
 test("invalid ask data falls back to bid OHLC and is disclosed", () => {
