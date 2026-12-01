@@ -209,8 +209,13 @@ function run(file, outputFile) {
         const period=PERIODS.find(p=>p.name===y.year);
         return runOne(candles,h4,indicators,strategy,period,spreadUSD,slippage).trades || [];
       });
+      const aggregate = metrics(allTrades);
+      const confidenceInterval = blockBootstrapExpectancyCI(allTrades);
       results.push({strategy,slippagePerSideUSD:slippage,spreadUSD,partition,
-        yearly:years,aggregate:metrics(allTrades),
+        yearly:years,aggregate,
+        expectancyConfidenceInterval:confidenceInterval,
+        minimumSampleMet:allTrades.length>=100,
+        positiveExpectancyEvidence:confidenceInterval.lower95 !== null && confidenceInterval.lower95 > 0,
         decision:"RESEARCH_ONLY_NO_AUTOMATIC_SELECTION"});
     }
   }
