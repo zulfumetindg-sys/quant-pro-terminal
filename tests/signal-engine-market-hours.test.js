@@ -2,30 +2,30 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { __test } = require("../api/signal-engine");
 
-test("XM gold session rejects Sunday signals even when the data provider has a fresh quote", () => {
-  const session = __test.getXmGoldMarketSession(Date.parse("2026-11-29T16:56:00.000Z"));
-  assert.equal(session.isOpen, false);
-  assert.equal(session.status, "CLOSED");
-  assert.equal(session.reason, "WEEKEND_CLOSED");
-});
-
-test("XM gold session allows Monday after the broker's 01:05 server-time open", () => {
-  const session = __test.getXmGoldMarketSession(Date.parse("2026-11-30T03:17:00.000Z"));
+test("provider market session opens only for a successful verified quote", () => {
+  const session = __test.getProviderMarketSession({ status: "ok", price: 2650 });
   assert.equal(session.isOpen, true);
   assert.equal(session.status, "OPEN");
-  assert.equal(session.brokerTimeZone, "Europe/Nicosia");
+  assert.equal(session.source, "TWELVE_DATA_IS_MARKET_OPEN");
 });
 
-test("XM gold session blocks the daily maintenance window", () => {
-  const session = __test.getXmGoldMarketSession(Date.parse("2026-11-30T22:30:00.000Z"));
+test("provider market session reports a provider-declared closed market", () => {
+  const session = __test.getProviderMarketSession({ status: "error", errorCode: "PROVIDER_MARKET_CLOSED" });
   assert.equal(session.isOpen, false);
-  assert.equal(session.reason, "BEFORE_XM_GOLD_OPEN");
+  assert.equal(session.status, "CLOSED");
+  assert.equal(session.reason, "PROVIDER_MARKET_CLOSED");
 });
 
-test("XM gold session observes the earlier Friday close", () => {
-  const session = __test.getXmGoldMarketSession(Date.parse("2026-12-04T21:52:00.000Z"));
+test("provider market session fails closed when market status is missing", () => {
+  const session = __test.getProviderMarketSession({ status: "error", errorCode: "PROVIDER_MARKET_STATUS_UNAVAILABLE" });
   assert.equal(session.isOpen, false);
-  assert.equal(session.reason, "XM_GOLD_DAILY_CLOSE");
+  assert.equal(session.status, "UNVERIFIED");
+});
+
+test("provider market session does not confuse API failures with a closed market", () => {
+  const session = __test.getProviderMarketSession({ status: "error", errorCode: "API_CREDIT_LIMIT" });
+  assert.equal(session.isOpen, false);
+  assert.equal(session.status, "UNVERIFIED");
 });
 
 test("H4 freshness reports the completed candle close time and age", () => {

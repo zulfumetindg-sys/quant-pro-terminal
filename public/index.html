@@ -48,7 +48,7 @@
       <p class="signal-muted">Bildirim iznini yalnızca düğmeye bastığında ister. Yalnızca tüm filtreleri geçen nihai AL/SAT sinyali bildirilir. Arka plan bildirimi için cihazda izin ve push aboneliği gerekir. Piyasa kapalıyken veya eski sinyal için bildirim gönderilmez.</p>
       <div class="backtest-tools">
         <button class="connect-btn" id="signalNotificationBtn">Sinyal bildirimlerini etkinleştir</button>
-        <div id="signalNotificationStatus" class="journal-status">Bildirimler kapalı. Bu özellik emir göndermez ve XM hesabına bağlanmaz.</div>
+        <div id="signalNotificationStatus" class="journal-status">Bildirimler kapalı. Bu özellik emir göndermez ve herhangi bir hesaba bağlanmaz.</div>
       </div>
     </section>
 
@@ -103,7 +103,7 @@
       <div id="compareSummary" class="risk-grid"></div>
       <div id="compareResults" class="comparison-results"><p class="signal-muted">Sonuçları görmek için karşılaştırmayı çalıştır.</p></div>
       <div id="compareDecision" class="comparison-decision"></div>
-      <p class="risk-note">Önemli: 30 işlem yalnızca asgari raporlama eşiğidir, istatistiksel kanıt değildir. Son holdout dönemine bakarak eşik değiştirmek bu dönemin bağımsızlığını bozar. Komisyon, swap ve XM'in gerçek bid/ask verisi doğrulanmadı; tarihsel WR canlı kazanma olasılığı olarak gösterilmez.</p>
+      <p class="risk-note">Önemli: 30 işlem yalnızca asgari raporlama eşiğidir, istatistiksel kanıt değildir. Son holdout dönemine bakarak eşik değiştirmek bu dönemin bağımsızlığını bozar. Komisyon, swap ve seçilen platformun gerçek bid/ask verisi doğrulanmadı; tarihsel WR canlı kazanma olasılığı olarak gösterilmez.</p>
     </section>
 
     <section class="journal-panel" id="manual-journal">
@@ -111,13 +111,13 @@
         <div><div class="eyebrow">MANUAL TRADE JOURNAL</div><h2>Manuel işlem kaydı</h2></div>
         <span class="pill blue">XAUUSD · CİHAZDA KAYIT</span>
       </div>
-      <p class="risk-note">Yalnızca MT5'te gerçekten açıp kapattığın işlemleri elle kaydeder. Emir göndermez. Kayıtlar bu cihazın tarayıcısında saklanır; cihaz değiştirirken yedek alıp geri yükle. Spread, komisyon ve swap dahil değildir.</p>
+      <p class="risk-note">Yalnızca gerçekten açıp kapattığın manuel işlemleri kaydeder. Emir göndermez. Kayıtlar bu cihazın tarayıcısında saklanır; cihaz değiştirirken yedek alıp geri yükle. Spread, komisyon ve swap dahil değildir.</p>
       <div class="journal-grid">
         <div class="journal-card">
           <h3>Manuel açılış</h3>
           <label for="journalSide">İşlem yönü</label>
           <select id="journalSide"><option value="BUY">AL (BUY)</option><option value="SELL">SAT (SELL)</option></select>
-          <label for="journalFillPrice">MT5 gerçekleşen giriş fiyatı</label>
+          <label for="journalFillPrice">Gerçekleşen giriş fiyatı</label>
           <input id="journalFillPrice" inputmode="decimal" type="number" min="0" step="0.01" placeholder="Örn. 2650.50">
           <label for="journalStopLoss">Başlangıç stop loss</label>
           <input id="journalStopLoss" inputmode="decimal" type="number" min="0" step="0.01" placeholder="Örn. 2640.50">
@@ -128,7 +128,7 @@
         </div>
         <div class="journal-card">
           <h3>Manuel kapanış</h3>
-          <label for="journalExitPrice">MT5 gerçekleşen çıkış fiyatı</label>
+          <label for="journalExitPrice">Gerçekleşen çıkış fiyatı</label>
           <input id="journalExitPrice" inputmode="decimal" type="number" min="0" step="0.01" placeholder="Örn. 2670.50">
           <button class="connect-btn" id="journalCloseBtn" disabled>Açık işlemi kapat ve kaydet</button>
           <p>Sonuç R olarak hesaplanır; işlem maliyetleri dahil değildir.</p>

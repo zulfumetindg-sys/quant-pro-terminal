@@ -132,7 +132,8 @@ function renderSignal(signal) {
 
 
   const reasonLabels = {
-    XM_MARKET_CLOSED: "XM altın piyasası kapalı. AL/SAT sinyali ve bildirimler engellendi.",
+    PROVIDER_MARKET_CLOSED: "Veri sağlayıcı piyasayı kapalı bildiriyor. AL/SAT sinyali ve bildirimler engellendi.",
+    PROVIDER_MARKET_STATUS_UNAVAILABLE: "Veri sağlayıcının piyasa durumu doğrulanamadı. AL/SAT sinyali engellendi.",
     H1_H4_NOT_ALIGNED: (() => { const h1 = signal.trendDiagnostics?.h1?.confirmation || signal.h1Trend; const h4 = signal.trendDiagnostics?.h4?.confirmation || signal.h4Trend; if (h1 === "WAIT" && h4 === "WAIT") return "H1 ve H4 zaman dilimlerinde geçerli yön teyidi yok. EMA sıralaması ile tamamlanmış mum kapanışı aynı yönü doğrulamıyor."; if (h1 === "WAIT" || h4 === "WAIT") return "H1 veya H4 zaman dilimlerinden birinde kapanış teyidi eksik. İki zaman dilimi de aynı yönü doğrulamadan sinyal verilmez."; return "H1 ve H4 yön teyitleri aynı değil. İki zaman dilimi aynı yönü doğrulamadan sinyal verilmez."; })(),
     MACD_HISTOGRAM_NOT_CONFIRMED: "MACD histogramı seçilen yönü doğrulamıyor.",
     ENTRY_TOO_FAR_FROM_PRICE: "Fiyat, son tamamlanmış H1 kapanışına göre izin verilen mesafe sınırının dışında.",
@@ -146,7 +147,7 @@ function renderSignal(signal) {
   html += '<p class="signal-muted">Karar açıklaması: ' + esc(reasonLabel) + '</p>' +
     (blockers.length > 1 ? '<p class="signal-muted">Aynı anda geçersiz kalan tüm koşullar: ' + blockers.map(esc).join(' · ') + '</p>' : '') +
     '<p class="risk-note">RESEARCH_ONLY_NOT_TRADE_READY · Bu sistem emir göndermez. Bağımsız ileri test tamamlanmadığı için kazanma olasılığı üretilmez.</p>';
-  html += '<p class="risk-note">D1 yalnızca yardımcı bağlamdır; sinyal kararını H1 + tamamlanmış H4 verir. D1 mumları Twelve Data UTC gününe göre alınır; XM MT5 sunucu günüyle hizalaması doğrulanmadı. H4 mumları UTC 00:00 / 04:00 / 08:00 / 12:00 / 16:00 / 20:00 sınırlarında oluşturulur; XM MT5 H4 hizalaması da doğrulanmadı. XM grafiğiyle birebir aynı mumları varsayma.</p>' +
+  html += '<p class="risk-note">D1 yalnızca yardımcı bağlamdır; sinyal kararını H1 + tamamlanmış H4 verir. D1 mumları Twelve Data UTC gününe göre alınır; kullanılan işlem platformunun sunucu günüyle hizalaması doğrulanmadı. H4 mumları UTC 00:00 / 04:00 / 08:00 / 12:00 / 16:00 / 20:00 sınırlarında oluşturulur; platform H4 hizalaması da doğrulanmadı. Grafik mumlarının birebir aynı olduğunu varsayma.</p>' +
     '<p class="risk-note">Geri testte giriş mesafesi sonraki H1 açılışıyla yaklaşık modellenir; canlı panelde son 1 dakikalık mum kapanışı kullanılır. Bu nedenle canlı ve tarihsel giriş koşulları birebir aynı değildir.</p>';
 
 
@@ -327,9 +328,18 @@ async function loadSignal(force = false) {
       " · H4 mum yaşı: " + (payload.h4CandleFreshness?.ageSeconds == null ? "—" : Math.floor(payload.h4CandleFreshness.ageSeconds / 60) + " dk");
 
     if (payload.marketSession && payload.marketSession.isOpen === false) {
-      $("dataStatus").textContent = "PİYASA KAPALI";
-      $("dataDetail").textContent = "XM GOLD işlem saatleri dışında";
-      setNotice("XM altın piyasası kapalı", "XM işlem saatleri dışında AL/SAT sinyali ve bildirim gönderilmez. Piyasa açıldığında güncel fiyat ve veri koşulları yeniden doğrulanır.", "bad");
+      const providerClosed = payload.marketSession.status === "CLOSED";
+      $("dataStatus").textContent = providerClosed ? "PİYASA KAPALI" : "PİYASA DURUMU DOĞRULANAMADI";
+      $("dataDetail").textContent = providerClosed
+        ? "Veri sağlayıcı piyasayı kapalı bildiriyor"
+        : "Veri sağlayıcı piyasa durumunu doğrulayamadı";
+      setNotice(
+        providerClosed ? "Veri sağlayıcı piyasayı kapalı bildiriyor" : "Piyasa durumu doğrulanamadı",
+        providerClosed
+          ? "Veri sağlayıcının açık/kapalı alanı piyasayı kapalı gösteriyor. Yeni veri doğrulanana kadar işlem yok."
+          : "Piyasa durumu veya fiyat verisi doğrulanamadı. Bu durum piyasanın kapalı olduğunu kanıtlamaz; yeni veri doğrulanana kadar işlem yok.",
+        "bad"
+      );
     } else if (online) {
       setNotice("Son 1 dakikalık veri zaman damgası kontrol edildi", "Twelve Data quote yanıtındaki son 1 dakikalık mumun zaman damgası " + (payload.quote.ageSeconds ?? "—") + " saniye önce. Fiyat alanı mumun close değeridir; gerçek tick veya işlem yapılabilir bid/ask değildir. Spread, kayma ve komisyon doğrulanmamıştır.", "ok");
     } else {
@@ -538,7 +548,7 @@ async function loadForwardTest() {
       ' · İleri dönem H1 mum: ' + esc(payload.forwardCandleCount) + '</p>' +
       rows.join("") +
       archiveHtml +
-      '<p class="risk-note">Sabit başlangıçlı simülasyon her istekte yeniden hesaplanır. Ayrı cihaz-içi arşiv yalnızca ilk izleme başlangıcından sonra oluşan ve kapanan sinyalleri ilk gözlem değeriyle saklar; eski geçmiş işlemleri içeri almaz. Arşiv bu tarayıcıda kalır, sunucuya aktarılmaz ve tarayıcı verileri silinirse kaybolabilir. 30 işlem asgari örneklem eşiğidir; canlı kazanma olasılığı değildir. Gerçek XM spread, komisyon ve kayma doğrulanmamıştır.</p>';
+      '<p class="risk-note">Sabit başlangıçlı simülasyon her istekte yeniden hesaplanır. Ayrı cihaz-içi arşiv yalnızca ilk izleme başlangıcından sonra oluşan ve kapanan sinyalleri ilk gözlem değeriyle saklar; eski geçmiş işlemleri içeri almaz. Arşiv bu tarayıcıda kalır, sunucuya aktarılmaz ve tarayıcı verileri silinirse kaybolabilir. 30 işlem asgari örneklem eşiğidir; canlı kazanma olasılığı değildir. Gerçek bid/ask spread, komisyon ve kayma doğrulanmamıştır.</p>';
   } catch (error) {
     output.textContent = "İleri test alınamadı: " + error.message;
   } finally {
@@ -568,7 +578,7 @@ function renderManualJournal() {
   $("journalCloseBtn").disabled = !active;
   $("journalActive").innerHTML = active
     ? '<h3>Açık manuel işlem</h3><div class="journal-row"><b>' + esc(active.side) + ' · XAUUSD</b><span>Giriş: ' + fmt(active.fillPrice) + '</span><span>SL: ' + fmt(active.stopLoss) + '</span><span>TP: ' + fmt(active.takeProfit) + '</span><span>Açılış: ' + esc(active.openedAt) + '</span></div>'
-    : '<h3>Açık manuel işlem yok</h3><p>Gerçek MT5 işlemini elle kaydedebilirsin.</p>';
+    : '<h3>Açık manuel işlem yok</h3><p>Gerçek manuel işlemini elle kaydedebilirsin.</p>';
   const history = [...journalState.trades].reverse();
   $("journalHistory").innerHTML = '<h3>İşlem geçmişi (' + history.length + ')</h3>' +
     (history.length ? history.slice(0, 50).map(t =>
@@ -819,4 +829,4 @@ $("compareRunBtn").addEventListener("click",loadStrategyComparison);
 $("comparePeriod").addEventListener("change",()=>{if(strategyComparisonPayload)renderStrategyComparison();});
 $("compareSlippage").addEventListener("change",()=>{if(strategyComparisonPayload)renderStrategyComparison();});
 
-/* Fail-closed XM lot sizing: no broker contract assumptions are pre-filled. */
+/* Fail-closed optional lot sizing: no broker contract assumptions are pre-filled. */
