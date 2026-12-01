@@ -138,7 +138,7 @@ test("pullback model rejects a trend candle that never touched EMA20",()=>{
   assert.equal(result.gate,"PULLBACK_NOT_TOUCHED");
 });
 
-test("comparison API mode returns five models across three periods without changing the live route",async()=>{
+test("comparison API mode returns seven models across three periods without changing the live route",async()=>{
   const handler=require("../api/backtest");
   const values=[];
   const start=Date.UTC(2026,1,1);
@@ -166,6 +166,6 @@ test("comparison API mode returns five models across three periods without chang
   assert.equal(response.code,200);
   assert.equal(response.body.results.length,42);
   assert.equal(response.body.strategySet.length,7);
-  assert.equal(response.body.walkForwardProtocol.untouchedHoldoutPeriod,"EYLUL_KASIM");
+  assert.equal(response.body.walkForwardProtocol.previouslyViewedPeriod,"EYLUL_KASIM");
   assert.equal(response.body.executionStatus,"RESEARCH_ONLY_NOT_TRADE_READY");
 });
