@@ -85,3 +85,35 @@ test("pullback model rejects a trend candle that never touched EMA20",()=>{
   assert.equal(result.signal,null);
   assert.equal(result.gate,"PULLBACK_NOT_TOUCHED");
 });
+
+test("comparison API mode returns five models across three periods without changing the live route",async()=>{
+  const handler=require("../api/backtest");
+  const values=[];
+  const start=Date.UTC(2026,1,1);
+  let price=2500;
+  const count=303*24;
+  for(let i=0;i<count;i++){
+    const drift=0.015+Math.sin(i/37)*0.012;
+    const open=price,close=price+drift;
+    values.push({datetime:new Date(start+i*3600000).toISOString().slice(0,19).replace("T"," "),
+      open:String(open),high:String(Math.max(open,close)+0.18),
+      low:String(Math.min(open,close)-0.18),close:String(close)});
+    price=close;
+  }
+  const oldFetch=global.fetch, oldKey=process.env.TWELVE_DATA_API_KEY;
+  global.fetch=async()=>({ok:true,json:async()=>({values})});
+  process.env.TWELVE_DATA_API_KEY="test-key";
+  const response={headers:{},code:200,body:null,setHeader(k,v){this.headers[k]=v;},
+    status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
+  try{
+    await handler({method:"GET",query:{mode:"compare"}},response);
+  } finally {
+    global.fetch=oldFetch;
+    if(oldKey===undefined) delete process.env.TWELVE_DATA_API_KEY; else process.env.TWELVE_DATA_API_KEY=oldKey;
+  }
+  assert.equal(response.code,200);
+  assert.equal(response.body.results.length,30);
+  assert.equal(response.body.strategySet.length,5);
+  assert.equal(response.body.walkForwardProtocol.untouchedHoldoutPeriod,"EYLUL_KASIM");
+  assert.equal(response.body.executionStatus,"RESEARCH_ONLY_NOT_TRADE_READY");
+});
