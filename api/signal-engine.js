@@ -7,7 +7,7 @@ const MARKET = "XAUUSD";
 const STOP_ATR = 1.5;
 const TARGET_R = 2.0;
 const MIN_NET_TARGET_R = 1.8;
-const MAX_ENTRY_DISTANCE_PERCENT = 0.10;
+const MAX_ENTRY_DISTANCE_PERCENT = 0.50;
 const CACHE_TTL_MS = 60000;
 const MAX_QUOTE_AGE_MS = 180000;
 function getProviderMarketSession(quote) {
