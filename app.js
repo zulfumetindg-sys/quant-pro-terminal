@@ -724,9 +724,7 @@ let strategyComparisonPayload = null;
 const STRATEGY_LABELS = {
   CONTROL:"Kontrol · tetikleyicisiz",
   A_PULLBACK_RECLAIM:"EMA20 geri çekilme + geri alma",
-  B_20_BAR_BREAKOUT:"20 mum kapanış kırılımı",
-  C_H4_BOLLINGER_D1_VOLATILITY:"H4 Bollinger kırılımı · D1 ATR filtresi",
-  D_H4_BOLLINGER_H4_VOLATILITY:"H4 Bollinger kırılımı · H4 ATR filtresi"
+  B_20_BAR_BREAKOUT:"20 mum kapanış kırılımı"
 };
 function compareFormat(value, suffix="") {
   return value == null ? "—" : compareEscape(value) + suffix;
@@ -751,13 +749,13 @@ function renderStrategyComparison() {
     " · H4: " + compareEscape(payload.data?.h4Count) +
     " · D1: " + compareEscape(payload.data?.d1Count) +
     " · Son mum: " + (latest && Number.isFinite(latest.getTime()) ? latest.toLocaleString("tr-TR") : "—") +
-    " · Sonuç: " + payload.results.length + "/42";
+    " · Sonuç: " + payload.results.length + "/30";
   const holdoutControl = holdout.find(x=>x.model==="CONTROL");
   summary.innerHTML = [
     ["EYLÜL-KASIM KONTROL WR · $"+slippage.toFixed(2),holdoutControl?.metrics?.winRatePercent == null ? "—" : holdoutControl.metrics.winRatePercent+"%"],
     ["EYLÜL-KASIM KONTROL PF · $"+slippage.toFixed(2),holdoutControl?.metrics?.profitFactor ?? "—"],
     ["EYLÜL-KASIM KONTROL NET R · $"+slippage.toFixed(2),holdoutControl?.metrics?.netR == null ? "—" : holdoutControl.metrics.netR+"R"],
-    ["EYLÜL-KASIM MODEL SAYISI",holdout.length+"/7"]
+    ["EYLÜL-KASIM MODEL SAYISI",holdout.length+"/5"]
   ].map(x=>'<div><span>'+compareEscape(x[0])+'</span><strong>'+compareEscape(x[1])+'</strong></div>').join("");
   if (!rows.length) {
     results.textContent = "Seçilen filtreler için sonuç bulunamadı.";
@@ -787,7 +785,7 @@ function renderStrategyComparison() {
       '</article>';
   }).join("");
   results.innerHTML=html;
-  const candidateModels=["A_PULLBACK_RECLAIM|OFF","A_PULLBACK_RECLAIM|ON","B_20_BAR_BREAKOUT|OFF","B_20_BAR_BREAKOUT|ON","C_H4_BOLLINGER_D1_VOLATILITY|D1_ATR14_GT_ATR100","D_H4_BOLLINGER_H4_VOLATILITY|H4_ATR14_GT_MEDIAN50"];
+  const candidateModels=["A_PULLBACK_RECLAIM|OFF","A_PULLBACK_RECLAIM|ON","B_20_BAR_BREAKOUT|OFF","B_20_BAR_BREAKOUT|ON"];
   const allPeriodNames=["MAYIS_HAZIRAN","TEMMUZ_AGUSTOS","EYLUL_KASIM"];
   const evaluations=candidateModels.map(key=>{
     const [model,d1]=key.split("|");
@@ -813,7 +811,7 @@ async function loadStrategyComparison() {
     const response=await fetchWithTimeout("/api/backtest?mode=compare",{cache:"no-store"},90000);
     const payload=await response.json();
     if(!response.ok||!payload.ok) throw new Error(payload.message||payload.error||"Karşılaştırma başarısız.");
-    if(!Array.isArray(payload.results)||payload.results.length!==42) throw new Error("42 beklenen model/dönem/maliyet satırı gelmedi.");
+    if(!Array.isArray(payload.results)||payload.results.length!==30) throw new Error("30 beklenen H1/H4 model/dönem/maliyet satırı gelmedi.");
     strategyComparisonPayload=payload;
     renderStrategyComparison();
     output.textContent="Tamamlandı · "+payload.results.length+" sonuç · yalnızca araştırma · "+new Date(payload.generatedAt||Date.now()).toLocaleString("tr-TR");
@@ -822,7 +820,7 @@ async function loadStrategyComparison() {
     output.textContent="Karşılaştırma alınamadı: "+error.message;
     output.className="journal-status bad";
   } finally {
-    button.disabled=false; button.textContent="42 test sonucunu güncelle";
+    button.disabled=false; button.textContent="30 test sonucunu güncelle";
   }
 }
 $("compareRunBtn").addEventListener("click",loadStrategyComparison);

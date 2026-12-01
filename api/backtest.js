@@ -1015,11 +1015,6 @@ module.exports = async function handler(req, res) {
         });
       }
 
-      // Also run the newly frozen H4 Bollinger candidates on the exact same
-      // forward boundary. These are isolated research candidates, not live signals.
-      const candidateForward = require("../lib/forward-candidate-engine")
-        .runForwardCandidateTests(candles, FORWARD_START);
-
       return res.status(200).json({
         ok: true,
         schemaVersion: 2,
@@ -1054,7 +1049,6 @@ module.exports = async function handler(req, res) {
           historicalEntryDistanceProxy: "NEXT_H1_OPEN_VS_SIGNAL_H1_CLOSE"
         },
         results,
-        candidateForward,
         persistence: "NOT_STORED_PERMANENTLY",
         executionStatus: "RESEARCH_ONLY_NOT_TRADE_READY",
         warning: "İleri test, Twelve Data'nın sunduğu son 5000 mum üzerinden yeniden hesaplanır. Kalıcı veri tabanı olmadığı için sağlayıcının geçmiş mum sınırı aşılırsa eski test verileri kaybolabilir. D1 canlı ve tarihsel kararda filtre değildir; her ikisinde de yalnızca H1/H4 yön koşulları kullanılır. Tarihsel giriş sonraki H1 açılışıyla, canlı referans son 1 dakikalık mum kapanışıyla modellenir; giriş fiyatları birebir aynı değildir. Gerçek piyasa spread ve komisyonu doğrulanmamıştır.",
