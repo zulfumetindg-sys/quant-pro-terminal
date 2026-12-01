@@ -1,0 +1,24 @@
+name: XAUUSD 2024-2025 tick mirror validation
+on:
+  push:
+    branches:
+      - research/strategy-comparison-v1
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-tick-mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: research/strategy-comparison-v1
+      - name: Download and independently verify every 2024-2025 weekly tick archive
+        run: python3 scripts/download-verify-xauusd-tick-mirror.py
+      - name: Publish tick data audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: xauusd-tick-mirror-validation
+          path: reports/xauusd-tick-mirror-validation.json
+          retention-days: 30
