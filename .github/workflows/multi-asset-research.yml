@@ -1,0 +1,42 @@
+name: Multi-asset H1 H4 research
+on:
+  push:
+    branches:
+      - research/standalone-gold-app
+  workflow_dispatch:
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install downloader
+        run: |
+          python -m pip install --upgrade pip
+          pip install dukascopy-python pandas
+          curl --fail --location https://raw.githubusercontent.com/aymanfouda/dukascopy-data-downloader/main/dukascopy_downloader.py --output dukascopy_downloader.py
+      - name: Download six instruments
+        run: |
+          mkdir -p data
+          python dukascopy_downloader.py --symbols EURUSD USDJPY NAS100 GER40 XAGUSD WTI --timeframe h1 --start 2021-01-01 --end 2026-01-01
+          find data -maxdepth 2 -type f -print
+          for s in EURUSD USDJPY NAS100 GER40 XAGUSD WTI; do
+            f=$(find data -type f -iname "${s}_h1_*.csv" | head -n 1)
+            test -n "$f"
+            cp "$f" "data/${s}_h1.csv"
+          done
+      - name: Run multi-asset backtest
+        run: node scripts/run-multi-asset-comparison.js data reports/multi-asset-comparison.json
+      - name: Upload results
+        uses: actions/upload-artifact@v4
+        with:
+          name: multi-asset-h1-h4-comparison
+          path: reports/multi-asset-comparison.json
+          if-no-files-found: error
+          retention-days: 30
