@@ -16,14 +16,22 @@ This is a better execution proxy than a single mid/close series with a constant 
 
 ## Download the paired data
 
-Install Node.js 20+ and run the documented Dukascopy CLI twice for the same date range. Example for a multi-year research sample:
+The standard `dukascopy-node` H1 candle endpoint began returning HTTP 403 in late 2026. The validation workflow therefore uses the separate public tick-data endpoint through `tradedesk-marketdata`, which downloads hourly `.bi5` files from `datafeed.dukascopy.com`, decodes bid and ask ticks, and exports paired H1 candles. This is a different route from the JETTA candle API. The downloader is an independent open-source tool; it is not affiliated with Dukascopy.
+
+The manual workflow first probes the tick price format, then downloads the requested range with one worker, a 90-second read timeout and retries. It uses a 1,000 price divisor for XAUUSD int32 ticks. The CSV parser rejects malformed candles, mismatched bid/ask timestamps, crossed open/close spreads and long data gaps.
+
+For a local run, install Node.js 20+ and Python 3.11+, then:
 
 ```bash
-npx dukascopy-node -i xauusd -from 2021-01-01 -to 2026-12-01 -t h1 -p bid -f csv --retries 3 --cache
-npx dukascopy-node -i xauusd -from 2021-01-01 -to 2026-12-01 -t h1 -p ask -f csv --retries 3 --cache
+python -m pip install tradedesk-marketdata
+tradedesk-md-export --source dukascopy --symbols XAUUSD \
+  --from 2026-01-05 --to 2026-12-01 --resample 1H \
+  --out ./data/dukascopy --cache-dir ./cache/dukascopy \
+  --price-divisor 1000 --workers 1 --connect-timeout 15 \
+  --read-timeout 90 --retries 5
 ```
 
-The generated files are normally named like `xauusd-h1-bid-...` and `xauusd-h1-ask-...`. The CSV header must include `timestamp,open,high,low,close`. Timestamps must be UTC Unix milliseconds aligned to the hour. Both sides must cover matching hours.
+The generated files are normally named `XAUUSD_1H_bid.csv` and `XAUUSD_1H_ask.csv`, with a `timestamp,open,high,low,close,volume` header.
 
 ## Run the research backtest
 
