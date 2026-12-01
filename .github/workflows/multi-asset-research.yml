@@ -30,7 +30,9 @@ jobs:
           duka export DEUIDXEUR --tf h1 --from 2020 --to 2025 --data-dir data -o data/GER40_h1.csv
           duka export LIGHTCMDUSD --tf h1 --from 2020 --to 2025 --data-dir data -o data/WTI_h1.csv
           ls -lh data/*_h1.csv
-      - name: Upload source candles for audit\n        uses: actions/upload-artifact@v4\n        with:
+      - name: Upload source candles for audit
+        uses: actions/upload-artifact@v4
+        with:
           name: multi-asset-source-candles
           path: data/*_h1.csv
           retention-days: 7
