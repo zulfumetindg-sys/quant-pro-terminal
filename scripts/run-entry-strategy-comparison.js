@@ -8,7 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const engine = require("../api/backtest").__test;
 
-const STRATEGIES = ["BASELINE_EMA_MACD", "PULLBACK_RECLAIM_EMA20", "BREAKOUT_20_H1"];
+const STRATEGIES = ["BASELINE_EMA_MACD", "PULLBACK_RECLAIM_EMA20", "BREAKOUT_20_H1", "ASIA_RANGE_BREAKOUT"];
 const PERIODS = [
   { name: "2022", start: "2022-01-01T00:00:00Z", end: "2023-01-01T00:00:00Z", partition: "DEVELOPMENT" },
   { name: "2023", start: "2023-01-01T00:00:00Z", end: "2024-01-01T00:00:00Z", partition: "DEVELOPMENT" },
@@ -51,6 +51,37 @@ function strategySignal(candles, h4, indicators, i, h4Index, strategy) {
     const strength = signal.trendDiagnostics?.h1EmaSpreadAtr;
     return Number.isFinite(threshold) && Number.isFinite(strength) && strength >= threshold
       ? signal : null;
+  }
+  if (strategy === "ASIA_RANGE_BREAKOUT") {
+    if (h4Index < 20) return null;
+    const candle = candles[i];
+    const hour = new Date(candle.time).getUTCHours();
+    if (hour < 6 || hour > 9) return null;
+    const day = new Date(candle.time).toISOString().slice(0, 10);
+    const asia = candles.filter(c =>
+      new Date(c.time).toISOString().slice(0, 10) === day &&
+      new Date(c.time).getUTCHours() >= 0 &&
+      new Date(c.time).getUTCHours() <= 5
+    );
+    if (asia.length !== 6) return null;
+    for (let h = 0; h < 6; h++) {
+      if (new Date(asia[h].time).getUTCHours() !== h) return null;
+    }
+    const rangeHigh = Math.max(...asia.map(c => c.high));
+    const rangeLow = Math.min(...asia.map(c => c.low));
+    const h4Side = engine.trend(h4, h4Index, 8, 20);
+    const prevClose = candles[i - 1]?.close;
+    const atr = indicators.atr[i];
+    if (!Number.isFinite(prevClose) || !Number.isFinite(atr) || atr <= 0) return null;
+    let side = null;
+    if (h4Side === "BUY" && prevClose <= rangeHigh && candle.close > rangeHigh) side = "BUY";
+    if (h4Side === "SELL" && prevClose >= rangeLow && candle.close < rangeLow) side = "SELL";
+    if (!side) return null;
+    const nextOpen = candles[i + 1]?.open;
+    if (!Number.isFinite(nextOpen) || nextOpen <= 0) return null;
+    const distance = Math.abs(nextOpen - candle.close) / candle.close * 100;
+    if (distance > MAX_ENTRY_DISTANCE_PERCENT) return null;
+    return { side, atr, entryDistancePercent: distance, asiaRangeHigh: rangeHigh, asiaRangeLow: rangeLow };
   }
   if (h4Index < 20 || i < 21) return null;
   const h4Side = engine.trend(h4, h4Index, 8, 20);
