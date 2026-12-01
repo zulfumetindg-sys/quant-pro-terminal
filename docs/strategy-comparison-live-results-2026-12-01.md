@@ -52,3 +52,47 @@ This is mixed regime performance. In particular, the D1-filtered breakout change
 5. Continue a pre-registered forward test without changing parameters after observing holdout outcomes. Record every eligible signal, skipped signal, entry, exit, and invalidation so the test cannot silently select only favorable trades.
 
 **Current conclusion:** no candidate is approved for live signal-engine promotion. When evidence is incomplete, the production decision remains İŞLEM YOK / research only.
+
+
+## Operational verification — 2026-12-01 06:35 CET
+
+The research preview deployment was verified as READY at commit
+`17404fa25ffbfb2dc1945b41a7b2a23de2ea7da3`. The deployed comparison endpoint
+returned HTTP 200 and reproduced the holdout figures above. The dashboard HTML
+was also checked: the account-balance/risk-limit calculator is absent, while
+the research comparison panel remains present. The production branch was not changed.
+
+### Fixed-start forward observation
+
+A fresh `mode=forward` request returned 105 completed H1 candles from
+2026-11-26 20:00 UTC through 2026-12-01 05:00 UTC. Both slippage scenarios
+passed the trade-sequence integrity checks, but only five trades had closed:
+
+| Slippage per side | Closed trades | Observed wins | Net R | Expectancy | PF |
+|---:|---:|---:|---:|---:|---:|
+| USD 0.10 | 5 | 1/5 (20%) | -2.05R | -0.411R | 0.493 |
+| USD 0.20 | 5 | 1/5 (20%) | -2.11R | -0.422R | 0.485 |
+
+This is an extremely small, early observation, not a statistically meaningful
+win-rate estimate. It is negative so far and does not support live promotion.
+The minimum 30 closed-trade reporting threshold has not been reached.
+
+### Live signal endpoint availability
+
+A request to `/api/signal-engine` returned HTTP 502 with Twelve Data's explicit
+message that the current-minute API credit limit had been exceeded (17 credits
+used against an 8-credit limit). This is a provider quota failure, not evidence
+of a market signal. The endpoint did not return a usable live signal during
+this check. Do not retry repeatedly; wait for quota reset or review the provider
+plan/credit budget before further tests.
+
+### Updated decision
+
+- Keep the production signal logic unchanged.
+- Do not use the 20-bar breakout + D1 candidate as a live strategy: its holdout
+  has only 25 trades and its development-period results are inconsistent.
+- Treat the fixed-start forward observation as preliminary and currently
+  negative; continue recording all eligible signals without changing rules.
+- Resolve data-provider credit limits and verify XM MT5 candle boundaries,
+  executable bid/ask, commission, swap and slippage before any trade-readiness
+  claim.
