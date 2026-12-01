@@ -703,3 +703,49 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("focus", refreshVisibleSignalFreshness);
 setInterval(refreshVisibleSignalFreshness, 15000);
 loadSignal();
+
+/* Research-only strategy comparison UI. Uses the existing backtest serverless route. */
+function compareEscape(value){return String(value==null?"—":value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
+let strategyComparisonPayload=null;
+const STRATEGY_LABELS={CONTROL:"Kontrol · tetikleyicisiz",A_PULLBACK_RECLAIM:"EMA20 geri çekilme + geri alma",B_20_BAR_BREAKOUT:"20 mum kapanış kırılımı"};
+function compareFormat(value,suffix=""){return value==null?"—":compareEscape(value)+suffix;}
+function renderStrategyComparison(){
+ const payload=strategyComparisonPayload;if(!payload||!Array.isArray(payload.results))return;
+ const period=$("comparePeriod").value,slippage=Number($("compareSlippage").value);
+ const rows=payload.results.filter(x=>x.slippagePerSideUSD===slippage&&(period==="ALL"||x.period===period));
+ const holdout=payload.results.filter(x=>x.period==="EYLUL_KASIM"&&x.slippagePerSideUSD===0.2);
+ const control=holdout.find(x=>x.model==="CONTROL"),latest=payload.data?.lastCandle?new Date(payload.data.lastCandle):null;
+ $("compareMeta").textContent="Veri: "+compareEscape(payload.data?.provider||"—")+" · H1: "+compareEscape(payload.data?.h1Count)+" · H4: "+compareEscape(payload.data?.h4Count)+" · D1: "+compareEscape(payload.data?.d1Count)+" · Son mum: "+(latest&&Number.isFinite(latest.getTime())?latest.toLocaleString("tr-TR"):"—")+" · Sonuç: "+payload.results.length+"/30";
+ $("compareSummary").innerHTML=[["HOLDOUT KONTROL WR",control?.metrics?.winRatePercent==null?"—":control.metrics.winRatePercent+"%"],["HOLDOUT KONTROL PF",control?.metrics?.profitFactor??"—"],["HOLDOUT KONTROL NET R",control?.metrics?.netR==null?"—":control.metrics.netR+"R"],["HOLDOUT MODEL SAYISI",holdout.length+"/5"]].map(x=>'<div><span>'+compareEscape(x[0])+'</span><strong>'+compareEscape(x[1])+'</strong></div>').join("");
+ if(!rows.length){$("compareResults").textContent="Seçilen filtreler için sonuç bulunamadı.";return;}
+ $("compareResults").innerHTML=rows.map(row=>{
+  const m=row.metrics,title=(STRATEGY_LABELS[row.model]||row.model)+(row.d1Filter==="ON"?" · D1 zorunlu":" · D1 kapalı");
+  const passed=!!m&&row.status==="OK"&&m.tradeCount>=30&&m.expectancyR>0&&Number(m.profitFactor)>1;
+  const gates=Object.entries(row.gateCounts||{}).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  return '<article class="comparison-card"><div class="comparison-card-head"><strong>'+compareEscape(title)+'</strong><span class="comparison-state '+(passed?"pass":"blocked")+'">'+(passed?"ASGARİ EŞİKLERİ GEÇTİ":"KANIT YETERSİZ / BAŞARISIZ")+'</span></div><div class="comparison-period">'+compareEscape(row.period)+' · '+(row.sampleRole==="UNTOUCHED_HOLDOUT"?"ÖNCEDEN AYRILMIŞ HOLDOUT":"GELİŞTİRME DÖNEMİ")+' · kayma/yön $'+compareEscape(slippage.toFixed(2))+'</div>'+
+  (m?'<div class="comparison-metrics"><div><span>İşlem</span><b>'+compareFormat(m.tradeCount)+'</b></div><div><span>Kazanma</span><b>'+compareFormat(m.winRatePercent,"%")+'</b></div><div><span>Beklenti</span><b>'+compareFormat(m.expectancyR,"R")+'</b></div><div><span>Profit factor</span><b>'+compareFormat(m.profitFactor)+'</b></div><div><span>Net sonuç</span><b>'+compareFormat(m.netR,"R")+'</b></div><div><span>Maks. düşüş</span><b>'+compareFormat(m.maxDrawdownR,"R")+'</b></div><div><span>En uzun kayıp serisi</span><b>'+compareFormat(m.maxConsecutiveLosses)+'</b></div><div><span>Ort. elde tutma</span><b>'+compareFormat(m.averageHoldingHours," saat")+'</b></div></div><div class="comparison-cost">Çıkışlar: SL '+compareFormat(m.exitReasons?.stopLoss)+' · TP '+compareFormat(m.exitReasons?.takeProfit)+' · Süre '+compareFormat(m.exitReasons?.timeExit)+' | Komisyon/swap: doğrulanmadı</div>':'<div class="comparison-cost">Performans hesaplanmadı · durum: '+compareEscape(row.status)+'</div>')+
+  '<details><summary>Filtre / ret nedenleri</summary><div class="gate-list">'+(gates.length?gates.map(([k,v])=>'<span>'+compareEscape(k)+': <b>'+compareEscape(v)+'</b></span>').join(""):"Ret kaydı yok")+'</div></details></article>';
+ }).join("");
+ const periods=["MAYIS_HAZIRAN","TEMMUZ_AGUSTOS","EYLUL_KASIM"],candidates=[["A_PULLBACK_RECLAIM","OFF"],["A_PULLBACK_RECLAIM","ON"],["B_20_BAR_BREAKOUT","OFF"],["B_20_BAR_BREAKOUT","ON"]];
+ const evaluations=candidates.map(([model,d1])=>{const set=payload.results.filter(x=>x.model===model&&x.d1Filter===d1&&x.slippagePerSideUSD===0.2);const pass=periods.every(name=>{const x=set.find(r=>r.period===name);return !!x&&x.status==="OK"&&x.metrics&&x.metrics.tradeCount>=30&&x.metrics.expectancyR>0&&Number(x.metrics.profitFactor)>1;});return{label:(STRATEGY_LABELS[model]||model)+(d1==="ON"?" + D1":" · D1 yok"),pass};});
+ $("compareDecision").innerHTML='<strong>Model seçim kapısı</strong><p>Bir adayın üç dönemin HER BİRİNDE en az 30 kapanmış işlem, pozitif beklenti ve PF &gt; 1 sağlaması gerekir. Bu, canlı işlem onayı değil, yalnızca ilk araştırma filtresidir.</p>'+evaluations.map(x=>'<div class="decision-row"><span>'+compareEscape(x.label)+'</span><b class="'+(x.pass?"decision-pass":"decision-fail")+'">'+(x.pass?"İLK EŞİKLERİ GEÇTİ":"GEÇEMEDİ")+'</b></div>').join("")+'<p class="decision-final">'+(evaluations.some(x=>x.pass)?"İlk araştırma filtresini geçen aday var; bağımsız doğrulama hâlâ zorunlu.":"Şu anda üç dönemin tamamında ilk eşikleri geçen giriş tetikleyicili model yok. Canlı stratejiye geçiş yapılmamalı.")+'</p>';
+}
+async function loadStrategyComparison(){
+ const button=$("compareRunBtn"),output=$("compareStatus");if(!allowBacktestRequest(output))return;
+ button.disabled=true;button.textContent="Karşılaştırma çalışıyor…";output.textContent="Üç tarihsel dönem için Twelve Data mumları alınıyor. Lütfen sayfayı kapatma.";
+ try{const response=await fetchWithTimeout("/api/backtest?mode=compare",{cache:"no-store"},90000),payload=await response.json();if(!response.ok||!payload.ok)throw new Error(payload.message||payload.error||"Karşılaştırma başarısız.");if(!Array.isArray(payload.results)||payload.results.length!==30)throw new Error("30 beklenen model/dönem/maliyet satırı gelmedi.");strategyComparisonPayload=payload;renderStrategyComparison();output.textContent="Tamamlandı · "+payload.results.length+" sonuç · yalnızca araştırma · "+new Date(payload.generatedAt||Date.now()).toLocaleString("tr-TR");output.className="journal-status ok";}
+ catch(error){output.textContent="Karşılaştırma alınamadı: "+error.message;output.className="journal-status bad";}
+ finally{button.disabled=false;button.textContent="30 test sonucunu güncelle";}
+}
+$("compareRunBtn").addEventListener("click",loadStrategyComparison);
+$("comparePeriod").addEventListener("change",()=>{if(strategyComparisonPayload)renderStrategyComparison();});
+$("compareSlippage").addEventListener("change",()=>{if(strategyComparisonPayload)renderStrategyComparison();});
+function updateRiskCalculator(){
+ const value=id=>$(id).value,result=window.QuantRiskCalculator.calculate({balanceEUR:value("riskBalance"),riskPercent:value("riskPercent"),entryPrice:value("riskEntry"),stopPrice:value("riskStop"),contractSize:value("riskContract"),usdToEur:value("riskFx"),minVolume:value("riskMinVolume"),volumeStep:value("riskVolumeStep"),roundTripCostEURPerLot:value("riskCost")});
+ $("riskBudgetValue").textContent="€"+Number(result.riskBudgetEUR||0).toFixed(2).replace(".",",");$("riskVolumeValue").textContent=result.ok?String(result.volume)+" lot":"BLOKELİ";$("riskEstimateValue").textContent=result.ok?"€"+result.estimatedRiskEUR.toFixed(2):"—";
+ const messages={INVALID_ACCOUNT_BALANCE:"Hesap bakiyesi geçersiz.",RISK_LIMIT_MUST_BE_0_TO_2_PERCENT:"Risk sınırı %2 üstüne çıkarılamaz.",BROKER_SPEC_OR_COST_DATA_MISSING:"XM sözleşme büyüklüğü, USD/EUR kuru, minimum lot, lot adımı ve toplam maliyet alanlarının tamamı gereklidir.",INVALID_STOP_DISTANCE:"Giriş ve stop fiyatları farklı olmalıdır.",INVALID_RISK_PER_LOT:"Lot başına risk hesaplanamadı.",MINIMUM_VOLUME_EXCEEDS_RISK_BUDGET:"XM minimum lotu risk bütçesini aşıyor. İşlem AÇMA.",RISK_CAP_EXCEEDED_AFTER_ROUNDING:"Yuvarlama sonrası risk sınırı aşılıyor. İşlem BLOKELİ."};
+ const status=$("riskStatus");if(result.ok){status.textContent="Hesaplandı; broker doğrulaması yapılmadı. Hacim "+result.volume+" lot · tahmini toplam risk €"+result.estimatedRiskEUR+" / bütçe €"+result.riskBudgetEUR+". Bu değer emir değildir.";status.className="journal-status ok";}else{status.textContent=(messages[result.reason]||"Risk hesabı blokelendi.")+(result.missing?" Eksik alan: "+result.missing.join(", ")+".":"")+" Hiçbir lot büyüklüğü önerilmedi.";status.className="journal-status bad";}
+}
+$("riskCalculateBtn").addEventListener("click",updateRiskCalculator);
+["riskBalance","riskPercent","riskEntry","riskStop","riskContract","riskFx","riskMinVolume","riskVolumeStep","riskCost"].forEach(id=>$(id).addEventListener("input",updateRiskCalculator));
+updateRiskCalculator();
