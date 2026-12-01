@@ -7,7 +7,7 @@
   <meta name="description" content="QUANT PRO yalnızca XAUUSD altın analiz ve sinyal terminali">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=0.8.38">
+  <link rel="stylesheet" href="styles.css?v=0.8.39">
   <title>QUANT PRO · XAUUSD</title>
 </head>
 <body>
@@ -87,32 +87,6 @@
 
 
 
-    <section class="risk-panel" id="risk-calculator">
-      <div class="section-head compact">
-        <div><div class="eyebrow">RISK CONTROL · XM MANUAL EXECUTION</div><h2>Pozisyon büyüklüğü ve risk kilidi</h2></div>
-        <span class="pill blue">EMİR GÖNDERMEZ</span>
-      </div>
-      <p class="risk-note">Risk yüzdesi üst sınırı %2'dir. Lot hesabı ancak XM sözleşme büyüklüğü, EUR dönüşümü, minimum lot, lot adımı ve toplam tur maliyeti girildiğinde açılır. Bilinmeyen broker verisi tahmin edilmez; eksik veri varsa işlem büyüklüğü BLOKELİ kalır.</p>
-      <div class="risk-input-grid">
-        <label>Hesap bakiyesi (€)<input id="riskBalance" type="number" min="1" step="0.01" value="160"></label>
-        <label>İşlem risk sınırı (%)<input id="riskPercent" type="number" min="0.1" max="2" step="0.1" value="2"></label>
-        <label>Giriş fiyatı (USD)<input id="riskEntry" type="number" min="0" step="0.01" placeholder="MT5 giriş fiyatı"></label>
-        <label>Stop-loss fiyatı (USD)<input id="riskStop" type="number" min="0" step="0.01" placeholder="İlk SL fiyatı"></label>
-        <label>XM sözleşme büyüklüğü (ons/lot)<input id="riskContract" type="number" min="0" step="0.01" placeholder="XM spesifikasyonu"></label>
-        <label>USD → EUR dönüşümü<input id="riskFx" type="number" min="0" step="0.0001" placeholder="Güncel kur"></label>
-        <label>Minimum işlem hacmi (lot)<input id="riskMinVolume" type="number" min="0" step="0.001" placeholder="XM spesifikasyonu"></label>
-        <label>Hacim adımı (lot)<input id="riskVolumeStep" type="number" min="0" step="0.001" placeholder="XM spesifikasyonu"></label>
-        <label>1 lot toplam tur maliyeti (€)<input id="riskCost" type="number" min="0" step="0.01" placeholder="Spread + komisyon + swap tahmini"></label>
-      </div>
-      <button class="connect-btn" id="riskCalculateBtn">Risk ve lot hesabını kontrol et</button>
-      <div class="risk-result-grid">
-        <div><span>RİSK BÜTÇESİ</span><strong id="riskBudgetValue">€3,20</strong></div>
-        <div><span>HESAPLANAN HACİM</span><strong id="riskVolumeValue">BLOKELİ</strong></div>
-        <div><span>TAHMİNİ TOPLAM RİSK</span><strong id="riskEstimateValue">—</strong></div>
-      </div>
-      <div id="riskStatus" class="journal-status">Lot büyüklüğü için doğrulanmış XM sözleşme ve maliyet bilgileri gerekli.</div>
-    </section>
-
     <section class="signal-panel strategy-lab" id="strategy-lab">
       <div class="section-head compact">
         <div><div class="eyebrow">RESEARCH LAB · XAUUSD</div><h2>Strateji karşılaştırma laboratuvarı</h2></div>
@@ -170,12 +144,11 @@
       <div id="journalHistory" class="journal-records"></div>
     </section>
 
-    <footer><span>QUANT PRO · v0.8.38 · XAUUSD ONLY</span><span>Yalnızca analiz · Otomatik emir yok · Trade-ready değil</span></footer>
+    <footer><span>QUANT PRO · v0.8.39 · XAUUSD ONLY</span><span>Yalnızca analiz · Otomatik emir yok · Trade-ready değil</span></footer>
   </main>
 
-  <script src="forward-archive.js?v=0.8.38"></script>
-  <script src="risk-calculator.js?v=0.8.38"></script>
-  <script src="signal-notification-policy.js?v=0.8.38"></script>
-  <script src="app.js?v=0.8.38"></script>
+  <script src="forward-archive.js?v=0.8.39"></script>
+  <script src="signal-notification-policy.js?v=0.8.39"></script>
+  <script src="app.js?v=0.8.39"></script>
 </body>
 </html>

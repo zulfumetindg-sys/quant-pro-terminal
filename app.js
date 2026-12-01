@@ -818,39 +818,3 @@ $("comparePeriod").addEventListener("change",()=>{if(strategyComparisonPayload)r
 $("compareSlippage").addEventListener("change",()=>{if(strategyComparisonPayload)renderStrategyComparison();});
 
 /* Fail-closed XM lot sizing: no broker contract assumptions are pre-filled. */
-function updateRiskCalculator() {
-  const value=id=>$(id).value;
-  const result=window.QuantRiskCalculator.calculate({
-    balanceEUR:value("riskBalance"),riskPercent:value("riskPercent"),
-    entryPrice:value("riskEntry"),stopPrice:value("riskStop"),
-    contractSize:value("riskContract"),usdToEur:value("riskFx"),
-    minVolume:value("riskMinVolume"),volumeStep:value("riskVolumeStep"),
-    roundTripCostEURPerLot:value("riskCost")
-  });
-  $("riskBudgetValue").textContent="€"+Number(result.riskBudgetEUR||0).toFixed(2).replace(".",",");
-  $("riskVolumeValue").textContent=result.ok?String(result.volume)+" lot":"BLOKELİ";
-  $("riskEstimateValue").textContent=result.ok?"€"+result.estimatedRiskEUR.toFixed(2):"—";
-  const messages={
-    INVALID_ACCOUNT_BALANCE:"Hesap bakiyesi geçersiz.",
-    RISK_LIMIT_MUST_BE_0_TO_2_PERCENT:"Risk sınırı %2 üstüne çıkarılamaz.",
-    BROKER_SPEC_OR_COST_DATA_MISSING:"XM sözleşme büyüklüğü, USD/EUR kuru, minimum lot, lot adımı ve toplam maliyet alanlarının tamamı gereklidir.",
-    INVALID_STOP_DISTANCE:"Giriş ve stop fiyatları farklı olmalıdır.",
-    INVALID_RISK_PER_LOT:"Lot başına risk hesaplanamadı.",
-    MINIMUM_VOLUME_EXCEEDS_RISK_BUDGET:"XM minimum lotu risk bütçesini aşıyor. İşlem AÇMA.",
-    RISK_CAP_EXCEEDED_AFTER_ROUNDING:"Yuvarlama sonrası risk sınırı aşılıyor. İşlem BLOKELİ."
-  };
-  const status=$("riskStatus");
-  if(result.ok) {
-    status.textContent="Hesaplandı; broker doğrulaması yapılmadı. Hacim "+result.volume+" lot · stop riski €"+result.stopRiskEUR+" + tahmini tur maliyeti €"+result.estimatedRoundTripCostEUR+" = toplam €"+result.estimatedRiskEUR+" / bütçe €"+result.riskBudgetEUR+". Bu değer emir değildir.";
-    status.className="journal-status ok";
-  } else {
-    const missing=result.missing? " Eksik alan: "+result.missing.map(k=>({entryPrice:"giriş fiyatı",stopPrice:"stop fiyatı",contractSize:"ons/lot sözleşme büyüklüğü",usdToEur:"USD/EUR dönüşümü",minVolume:"minimum lot",volumeStep:"lot adımı",roundTripCostEURPerLot:"lot başına tur maliyeti"}[k]||k)).join(", ")+".":"";
-    status.textContent=(messages[result.reason]||"Risk hesabı blokelendi.")+(result.reason==="MINIMUM_VOLUME_EXCEEDS_RISK_BUDGET"?" Minimum lotun tahmini riski €"+result.minimumVolumeRiskEUR+"; bütçe €"+result.riskBudgetEUR+".":"")+missing+" Hiçbir lot büyüklüğü önerilmedi.";
-    status.className="journal-status bad";
-  }
-}
-$("riskCalculateBtn").addEventListener("click",updateRiskCalculator);
-["riskBalance","riskPercent","riskEntry","riskStop","riskContract","riskFx","riskMinVolume","riskVolumeStep","riskCost"].forEach(id=>{
-  $(id).addEventListener("input",updateRiskCalculator);
-});
-updateRiskCalculator();
