@@ -714,7 +714,9 @@ let strategyComparisonPayload = null;
 const STRATEGY_LABELS = {
   CONTROL:"Kontrol · tetikleyicisiz",
   A_PULLBACK_RECLAIM:"EMA20 geri çekilme + geri alma",
-  B_20_BAR_BREAKOUT:"20 mum kapanış kırılımı"
+  B_20_BAR_BREAKOUT:"20 mum kapanış kırılımı",
+  C_H4_BOLLINGER_D1_VOLATILITY:"H4 Bollinger kırılımı · D1 ATR filtresi",
+  D_H4_BOLLINGER_H4_VOLATILITY:"H4 Bollinger kırılımı · H4 ATR filtresi"
 };
 function compareFormat(value, suffix="") {
   return value == null ? "—" : compareEscape(value) + suffix;
@@ -739,13 +741,13 @@ function renderStrategyComparison() {
     " · H4: " + compareEscape(payload.data?.h4Count) +
     " · D1: " + compareEscape(payload.data?.d1Count) +
     " · Son mum: " + (latest && Number.isFinite(latest.getTime()) ? latest.toLocaleString("tr-TR") : "—") +
-    " · Sonuç: " + payload.results.length + "/30";
+    " · Sonuç: " + payload.results.length + "/42";
   const holdoutControl = holdout.find(x=>x.model==="CONTROL");
   summary.innerHTML = [
-    ["HOLDOUT KONTROL WR · $"+slippage.toFixed(2),holdoutControl?.metrics?.winRatePercent == null ? "—" : holdoutControl.metrics.winRatePercent+"%"],
-    ["HOLDOUT KONTROL PF · $"+slippage.toFixed(2),holdoutControl?.metrics?.profitFactor ?? "—"],
-    ["HOLDOUT KONTROL NET R · $"+slippage.toFixed(2),holdoutControl?.metrics?.netR == null ? "—" : holdoutControl.metrics.netR+"R"],
-    ["HOLDOUT MODEL SAYISI",holdout.length+"/5"]
+    ["EYLÜL-KASIM KONTROL WR · $"+slippage.toFixed(2),holdoutControl?.metrics?.winRatePercent == null ? "—" : holdoutControl.metrics.winRatePercent+"%"],
+    ["EYLÜL-KASIM KONTROL PF · $"+slippage.toFixed(2),holdoutControl?.metrics?.profitFactor ?? "—"],
+    ["EYLÜL-KASIM KONTROL NET R · $"+slippage.toFixed(2),holdoutControl?.metrics?.netR == null ? "—" : holdoutControl.metrics.netR+"R"],
+    ["EYLÜL-KASIM MODEL SAYISI",holdout.length+"/7"]
   ].map(x=>'<div><span>'+compareEscape(x[0])+'</span><strong>'+compareEscape(x[1])+'</strong></div>').join("");
   if (!rows.length) {
     results.textContent = "Seçilen filtreler için sonuç bulunamadı.";
@@ -753,12 +755,12 @@ function renderStrategyComparison() {
   }
   const html = rows.map(row => {
     const m=row.metrics;
-    const title=(STRATEGY_LABELS[row.model]||row.model)+(row.d1Filter==="ON"?" · D1 zorunlu":" · D1 kapalı");
+    const title=(STRATEGY_LABELS[row.model]||row.model)+(row.d1Filter==="ON"?" · D1 zorunlu":row.d1Filter==="OFF"?" · D1 kapalı":" · "+row.d1Filter);
     const passed=!!m && row.status==="OK" && m.tradeCount>=30 && m.expectancyR>0 && Number(m.profitFactor)>1;
     const gateList=Object.entries(row.gateCounts||{}).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
     return '<article class="comparison-card">'+
       '<div class="comparison-card-head"><strong>'+compareEscape(title)+'</strong><span class="comparison-state '+(passed?"pass":"blocked")+'">'+(passed?"BU DÖNEMDE EŞİKLERİ GEÇTİ":"KANIT YETERSİZ / BAŞARISIZ")+'</span></div>'+
-      '<div class="comparison-period">'+compareEscape(row.period)+' · '+(row.sampleRole==="UNTOUCHED_HOLDOUT"?"ÖNCEDEN AYRILMIŞ HOLDOUT":"GELİŞTİRME DÖNEMİ")+' · kayma/yön $'+compareEscape(slippage.toFixed(2))+'</div>'+
+      '<div class="comparison-period">'+compareEscape(row.period)+' · '+(row.sampleRole==="PREVIOUSLY_VIEWED_EXPLORATORY"?"ÖNCEDEN GÖRÜLMÜŞ · KEŞİF":row.sampleRole==="UNTOUCHED_HOLDOUT"?"ÖNCEDEN AYRILMIŞ HOLDOUT":"GELİŞTİRME DÖNEMİ")+' · kayma/yön $'+compareEscape(slippage.toFixed(2))+'</div>'+
       (m?'<div class="comparison-metrics">'+
         '<div><span>İşlem</span><b>'+compareFormat(m.tradeCount)+'</b></div>'+
         '<div><span>Kazanma</span><b>'+compareFormat(m.winRatePercent,"%")+'</b></div>'+
@@ -775,7 +777,7 @@ function renderStrategyComparison() {
       '</article>';
   }).join("");
   results.innerHTML=html;
-  const candidateModels=["A_PULLBACK_RECLAIM|OFF","A_PULLBACK_RECLAIM|ON","B_20_BAR_BREAKOUT|OFF","B_20_BAR_BREAKOUT|ON"];
+  const candidateModels=["A_PULLBACK_RECLAIM|OFF","A_PULLBACK_RECLAIM|ON","B_20_BAR_BREAKOUT|OFF","B_20_BAR_BREAKOUT|ON","C_H4_BOLLINGER_D1_VOLATILITY|D1_ATR14_GT_ATR100","D_H4_BOLLINGER_H4_VOLATILITY|H4_ATR14_GT_MEDIAN50"];
   const allPeriodNames=["MAYIS_HAZIRAN","TEMMUZ_AGUSTOS","EYLUL_KASIM"];
   const evaluations=candidateModels.map(key=>{
     const [model,d1]=key.split("|");
@@ -784,7 +786,7 @@ function renderStrategyComparison() {
       const x=modelRows.find(r=>r.period===name);
       return !!x&&x.status==="OK"&&x.metrics&&x.metrics.tradeCount>=30&&x.metrics.expectancyR>0&&Number(x.metrics.profitFactor)>1;
     });
-    return {label:(STRATEGY_LABELS[model]||model)+(d1==="ON"?" + D1":" · D1 yok"),pass:allPeriodsPass};
+    return {label:(STRATEGY_LABELS[model]||model)+(d1==="ON"?" + D1":d1==="OFF"?" · D1 yok":" · "+d1),pass:allPeriodsPass};
   });
   const passing=evaluations.filter(x=>x.pass);
   $("compareDecision").innerHTML=
@@ -801,7 +803,7 @@ async function loadStrategyComparison() {
     const response=await fetchWithTimeout("/api/backtest?mode=compare",{cache:"no-store"},90000);
     const payload=await response.json();
     if(!response.ok||!payload.ok) throw new Error(payload.message||payload.error||"Karşılaştırma başarısız.");
-    if(!Array.isArray(payload.results)||payload.results.length!==30) throw new Error("30 beklenen model/dönem/maliyet satırı gelmedi.");
+    if(!Array.isArray(payload.results)||payload.results.length!==42) throw new Error("42 beklenen model/dönem/maliyet satırı gelmedi.");
     strategyComparisonPayload=payload;
     renderStrategyComparison();
     output.textContent="Tamamlandı · "+payload.results.length+" sonuç · yalnızca araştırma · "+new Date(payload.generatedAt||Date.now()).toLocaleString("tr-TR");
@@ -810,7 +812,7 @@ async function loadStrategyComparison() {
     output.textContent="Karşılaştırma alınamadı: "+error.message;
     output.className="journal-status bad";
   } finally {
-    button.disabled=false; button.textContent="30 test sonucunu güncelle";
+    button.disabled=false; button.textContent="42 test sonucunu güncelle";
   }
 }
 $("compareRunBtn").addEventListener("click",loadStrategyComparison);
