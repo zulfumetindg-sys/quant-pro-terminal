@@ -84,20 +84,18 @@ function run(inputDir,outputFile) {
   for(const symbol of SYMBOLS) {
     const file=path.join(inputDir,symbol+"_h1.csv");
     const candles=load(file),h4=engine.makeH4(candles),ind=engine.buildIndicators(candles);
+    const gaps=[];
+    for(let k=1;k<candles.length;k++){const hours=(candles[k].time-candles[k-1].time)/3600000;if(hours>96)gaps.push({from:new Date(candles[k-1].time+3600000).toISOString(),to:new Date(candles[k].time).toISOString(),gapHours:+hours.toFixed(1)});}
     const yearly=[];
     for(const strategy of STRATEGIES) for(const period of PERIODS) {
       yearly.push({strategy,year:period.name,partition:period.partition,...runPeriod(candles,h4,ind,strategy,period)});
     }
     for(const strategy of STRATEGIES) for(const partition of ["DEVELOPMENT","HOLDOUT"]) {
       const years=yearly.filter(x=>x.strategy===strategy&&x.partition===partition);
-      const aggregate=stats(years.filter(x=>x.status==="OK").flatMap(()=>[]));
-      // Aggregate yearly R metrics by summing closed-year results; sample totals are exact.
       const valid=years.filter(x=>x.status==="OK"&&x.metrics);
-      const totalTrades=valid.reduce((s,x)=>s+x.metrics.trades,0);
-      const totalWins=valid.reduce((s,x)=>s+x.metrics.wins,0);
-      const netR=valid.reduce((s,x)=>s+x.metrics.netR,0);
-      const grossWin=valid.reduce((s,x)=>s+x.metrics.profitFactor==="NO_LOSSES"?x.metrics.netR:x.metrics.profitFactor===null?0:0,0);
-      reports.push({symbol,strategy,partition,years:valid,aggregate:{trades:totalTrades,wins:totalWins,winRatePercent:totalTrades?+(totalWins/totalTrades*100).toFixed(2):null,netR:+netR.toFixed(3),expectancyR:totalTrades?+(netR/totalTrades).toFixed(4):null,minimumSampleMet:totalTrades>=100},statuses:years.map(x=>({year:x.year,status:x.status}))});
+      const combined=valid.flatMap(x=>x.trades).sort((a,b)=>Date.parse(a.signalTime)-Date.parse(b.signalTime));
+      const aggregate=stats(combined);
+      reports.push({symbol,strategy,partition,years:valid.map(({trades,...rest})=>rest),aggregate,statuses:years.map(x=>({year:x.year,status:x.status}))});
     }
     reports.push({symbol,data:{candles:candles.length,first:new Date(candles[0].time).toISOString(),last:new Date(candles.at(-1).time).toISOString(),h4Candles:h4.length,gapsOver96Hours:gaps.length,largestGaps:gaps.sort((a,b)=>b.gapHours-a.gapHours).slice(0,8)}});
   }
