@@ -1,70 +1,26 @@
 <!doctype html>
-<html lang="tr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#08111f">
-<title>GOLD EDGE · XAUUSD</title>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#08111f"><title>QUANT PRO · GOLD SIGNAL</title>
 <style>
-:root{color-scheme:dark;--bg:#08111f;--panel:#101d30;--panel2:#0b1728;--line:#263a55;--text:#edf3fb;--muted:#91a2ba;--blue:#70a5ff;--green:#57d6a5;--red:#ff8792;--amber:#f3c878}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1b3454,var(--bg) 55%);color:var(--text);font:14px Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}
-header{height:66px;display:flex;align-items:center;justify-content:space-between;padding:0 max(16px,calc((100vw - 980px)/2));border-bottom:1px solid var(--line);background:#091423eF;position:sticky;top:0;z-index:3;backdrop-filter:blur(14px)}
-.brand{font-weight:900;letter-spacing:1.6px}.brand span{color:var(--blue)}.tag{font-size:10px;color:var(--amber);border:1px solid #6b5733;border-radius:20px;padding:7px 10px}
-main{max-width:980px;margin:auto;padding:26px 16px 70px}.hero{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:18px}.eyebrow{font-size:10px;letter-spacing:1.5px;color:var(--blue);font-weight:800}h1{font-size:28px;margin:6px 0}h2{font-size:17px;margin:0}p{color:var(--muted);line-height:1.55;margin:7px 0 0}.btn{border:1px solid #42679a;background:#18345b;color:#e5efff;border-radius:10px;padding:11px 15px;font-weight:750;cursor:pointer}.btn:disabled{opacity:.55}
-.notice{border:1px solid #70582e;background:#292316;border-radius:13px;padding:14px;margin:16px 0}.notice strong{color:var(--amber)}.notice p{font-size:12px}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}.tile,.panel{background:linear-gradient(145deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:14px;padding:15px;min-width:0}.tile small,.metric small{display:block;color:var(--muted);font-size:10px;letter-spacing:.6px}.tile b{display:block;font-size:21px;margin-top:8px;overflow-wrap:anywhere}.panel{margin-top:14px}.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}.pill{font-size:10px;padding:6px 9px;border-radius:20px;background:#1a2e49;color:#b9d1f6}
-.signal{font-size:22px;font-weight:900;letter-spacing:1px}.blocked{color:var(--amber)}.buy{color:var(--green)}.sell{color:var(--red)}
-.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.metric{background:#091525;border:1px solid #20344d;border-radius:10px;padding:11px}.metric b{display:block;font-size:16px;margin-top:7px;overflow-wrap:anywhere}
-.status{font-size:12px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;color:#c2d0e3;margin-top:12px}.muted{color:var(--muted);font-size:11px}.history{font-size:12px;color:#b9c9de;line-height:1.8}.history li{padding:6px 0;border-bottom:1px solid #203148}
-footer{color:#71839c;font-size:10px;margin:24px 2px;display:flex;justify-content:space-between;gap:10px}
-@media(max-width:600px){main{padding:20px 12px 60px}.hero{align-items:flex-start;flex-direction:column}.hero .btn{width:100%}.grid{grid-template-columns:repeat(2,1fr)}.metrics{grid-template-columns:repeat(2,1fr)}h1{font-size:24px}.tile{padding:12px}.tile b{font-size:18px}footer{flex-direction:column}}
-</style>
-</head>
-<body>
-<header><div class="brand">GOLD <span>EDGE</span></div><div class="tag">XAUUSD · BAĞIMSIZ PANEL</div></header>
-<main>
-<section class="hero"><div><div class="eyebrow">ALTIN · H1 + TAMAMLANMIŞ H4</div><h1>Gold Edge sinyal ekranı</h1><p>Yalnızca altın. Otomatik emir yok. Gerçek test kanıtı olmadan işlem sinyali yok.</p></div><button class="btn" id="refresh">↻ Veriyi yenile</button></section>
-<section class="notice"><strong id="gateTitle">GÜVENLİK KAPISI: KAPALI</strong><p id="gateText">Mevcut stratejinin bağımsız, maliyetleri içeren ileri testinde doğrulanmış pozitif avantaj yok. Bu nedenle AL/SAT adayı oluşsa bile işlem sinyali olarak sunulmaz.</p></section>
-<section class="grid">
- <article class="tile"><small>SON FİYAT · 1 DK MUM</small><b id="price">—</b></article>
- <article class="tile"><small>VERİ ZAMANI</small><b id="quoteTime" style="font-size:13px">—</b></article>
- <article class="tile"><small>VERİ SAĞLAYICI</small><b style="font-size:16px">Twelve Data</b></article>
-</section>
-<section class="panel">
- <div class="head"><div><div class="eyebrow">TRADE DECISION</div><h2>İşlem kararı</h2></div><span class="pill" id="decisionPill">İŞLEM YOK</span></div>
- <div class="signal blocked" id="decision">İŞLEM YOK</div>
- <p id="decisionReason">Strateji doğrulaması tamamlanmadı. Sinyal üretimi güvenli biçimde kilitli.</p>
- <div class="metrics" style="margin-top:14px">
-  <div class="metric"><small>GİRİŞ</small><b id="entry">—</b></div><div class="metric"><small>STOP LOSS</small><b id="sl">—</b></div><div class="metric"><small>HEDEF</small><b id="tp">—</b></div><div class="metric"><small>BRÜT R:R</small><b id="rr">—</b></div><div class="metric"><small>NET R:R</small><b>UNAVAILABLE</b></div><div class="metric"><small>GEÇMİŞ KAZANMA ORANI</small><b>UNAVAILABLE</b></div>
- </div>
- <div class="status" id="engineStatus">Henüz veri alınmadı.</div>
-</section>
-<section class="panel">
- <div class="head"><h2>Zaman dilimi kontrolü</h2><span class="pill">TAMAMLANMIŞ MUM</span></div>
- <div class="metrics"><div class="metric"><small>H1 YÖNÜ</small><b id="h1">—</b></div><div class="metric"><small>H4 YÖNÜ</small><b id="h4">—</b></div><div class="metric"><small>H1 VERİSİ</small><b id="h1fresh">—</b></div><div class="metric"><small>H4 VERİSİ</small><b id="h4fresh">—</b></div><div class="metric"><small>TAMAMLANMIŞ H1 MUM</small><b id="h1count">—</b></div><div class="metric"><small>TAMAMLANMIŞ H4 MUM</small><b id="h4count">—</b></div></div>
-</section>
-<section class="panel">
- <div class="head"><h2>Sinyal kayıtları</h2><span class="pill">BU CİHAZDA</span></div>
- <p class="muted">Her yenilemede gelen motor kararı ve veri zamanı yerel olarak kaydedilir. Bu kayıtlar gerçek işlem sonucu veya kazanma oranı değildir.</p>
- <ol class="history" id="history"><li>Henüz kayıt yok.</li></ol>
- <button class="btn" id="clearHistory" style="margin-top:10px">Kayıtları temizle</button>
-</section>
-<footer><span>GOLD EDGE · RESEARCH BUILD</span><span>Yatırım tavsiyesi değildir · Otomatik emir yok</span></footer>
-</main>
-<script>
-const $=id=>document.getElementById(id);
-const fmt=v=>v==null||!Number.isFinite(Number(v))?"—":Number(v).toFixed(2);
-const safe=v=>String(v??"—");
-const KEY="goldEdgeSignalHistoryV1";
-function historyRender(){let rows=[];try{rows=JSON.parse(localStorage.getItem(KEY)||"[]")}catch{}$("history").innerHTML=rows.length?rows.slice(0,20).map(x=>"<li>"+safe(x.time)+" · "+safe(x.status)+" · "+safe(x.reason)+"</li>").join(""):"<li>Henüz kayıt yok.</li>"}
-function saveHistory(data){let rows=[];try{rows=JSON.parse(localStorage.getItem(KEY)||"[]")}catch{}const row={time:new Date().toLocaleString("tr-TR"),status:data.signal?.status||"WAIT",reason:data.signal?.reason||data.executionStatus||"—",price:data.quote?.price??null};if(!rows.length||JSON.stringify(rows[0])!==JSON.stringify(row)){rows.unshift(row);localStorage.setItem(KEY,JSON.stringify(rows.slice(0,100)))}historyRender()}
-async function load(){const b=$("refresh");b.disabled=true;b.textContent="Veri alınıyor…";$("engineStatus").textContent="XAUUSD H1/H4 verisi sorgulanıyor…";try{const r=await fetch("/api/signal-engine",{cache:"no-store"});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.message||d.error||"Veri alınamadı");const s=d.signal||{},q=d.quote||{};$("price").textContent=fmt(q.price);$("quoteTime").textContent=q.timestamp?new Date(q.timestamp).toLocaleString("tr-TR"):"—";$("h1").textContent=s.h1Trend||d.h1?.trend||"—";$("h4").textContent=s.h4Trend||d.h4?.trend||"—";$("h1fresh").textContent=d.h1CandleFreshness?.fresh?"GÜNCEL":"DOĞRULANMADI";$("h4fresh").textContent=d.h4CandleFreshness?.fresh?"GÜNCEL":"DOĞRULANMADI";$("h1count").textContent=s.candleCount??d.candleCount??"—";$("h4count").textContent=d.completedH4Count??"—";
-const candidate=s.status==="BUY"||s.status==="SELL";const ready=d.executionStatus==="TRADE_READY"&&s.tradeReady===true&&s.historicalWinProbability!=null;
-$("decision").textContent=ready?(s.status==="BUY"?"AL":"SAT"):"İŞLEM YOK";$("decision").className="signal "+(ready?(s.status==="BUY"?"buy":"sell"):"blocked");$("decisionPill").textContent=ready?"DOĞRULANMIŞ SİNYAL":"GÜVENLİK KİLİDİ";$("entry").textContent=ready?fmt(s.entry):"—";$("sl").textContent=ready?fmt(s.sl):"—";$("tp").textContent=ready?fmt(s.tp):"—";$("rr").textContent=ready?(s.riskReward||"—"):"—";
-$("decisionReason").textContent=ready?"Bağımsız ileri test kapısı geçti. Yine de fiyatı ve işlem koşullarını doğrula.":candidate?"Motor "+(s.status==="BUY"?"AL":"SAT")+" yönünde teknik aday buldu; ancak bağımsız kârlılık/işlem maliyeti doğrulaması bulunmadığı için bu bir işlem sinyali değildir.":"Teknik koşullar da AL/SAT adayı üretmedi. "+(s.reason||"İşlem yok.");
-$("gateTitle").textContent=ready?"GÜVENLİK KAPISI: AÇIK":"GÜVENLİK KAPISI: KAPALI";$("gateText").textContent=ready?"Sinyal doğrulama kapısını geçti.": "Bu strateji için bağımsız, maliyetleri içeren ve yeterli örneklemli ileri testte doğrulanmış avantaj yok. AL/SAT adayı oluşsa bile işlem sinyali olarak gösterilmez.";
-$("engineStatus").textContent="Motor: "+safe(d.engine)+" · Durum: "+safe(d.executionStatus)+" · Üretim: "+new Date(d.generatedAt||Date.now()).toLocaleString("tr-TR");saveHistory(d)
-}catch(e){$("engineStatus").textContent="Bağlantı hatası: "+e.message;$("decision").textContent="İŞLEM YOK";$("decisionReason").textContent="Veri doğrulanamadı. Eski veriden sinyal üretilmez."}finally{b.disabled=false;b.textContent="↻ Veriyi yenile"}}
-$("refresh").addEventListener("click",load);$("clearHistory").addEventListener("click",()=>{localStorage.removeItem(KEY);historyRender()});historyRender();load();
-</script>
-</body></html>
+:root{color-scheme:dark;--bg:#08111f;--panel:#101d30;--line:#263a55;--text:#edf3fb;--muted:#91a2ba;--green:#57d6a5;--red:#ff8792;--amber:#f3c878}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% -20%,#1b3454,var(--bg) 60%);color:var(--text);font:15px system-ui,Arial,sans-serif}
+header{padding:18px max(16px,calc((100vw - 760px)/2));border-bottom:1px solid var(--line);font-weight:900;letter-spacing:1.5px}header span{color:#70a5ff}
+main{max-width:760px;margin:auto;padding:24px 15px 60px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}h1{font-size:25px;margin:6px 0}.sub,.muted{color:var(--muted);font-size:13px;line-height:1.5}.btn{background:#18345b;border:1px solid #42679a;color:white;padding:12px 16px;border-radius:10px;font-weight:800;cursor:pointer}.btn:disabled{opacity:.5}
+.card{background:linear-gradient(145deg,var(--panel),#0b1728);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:16px}.label{font-size:11px;letter-spacing:1.4px;color:#70a5ff;font-weight:800}.decision{font-size:38px;font-weight:950;margin:10px 0}.buy{color:var(--green)}.sell{color:var(--red)}.wait{color:var(--amber)}
+.levels{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:18px}.level{background:#091525;border:1px solid #20344d;border-radius:11px;padding:13px}.level small{display:block;color:var(--muted);font-size:11px}.level b{display:block;font-size:21px;margin-top:7px}
+.row{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.stat{background:#091525;border-radius:10px;padding:12px}.stat small{color:var(--muted);font-size:11px}.stat b{display:block;margin-top:6px}
+.status{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:10px;color:#c5d3e6;font-size:13px;line-height:1.5}
+@media(max-width:520px){.top{align-items:flex-start;flex-direction:column}.btn{width:100%}.levels{grid-template-columns:repeat(2,1fr)}h1{font-size:22px}}
+</style></head>
+<body><header>QUANT <span>PRO</span> · GOLD SIGNAL</header><main>
+<div class="top"><div><div class="label">XAUUSD · ALTIN · H1 + H4</div><h1>Altın AL / SAT sinyali</h1><div class="sub">Tek ekran. Giriş, stop loss ve hedef fiyatlar.</div></div><button class="btn" id="refresh">↻ Veriyi yenile</button></div>
+<section class="card"><div class="label">GÜNCEL TEKNİK KARAR</div><div id="decision" class="decision wait">VERİ BEKLENİYOR</div><div id="reason" class="sub">Tamamlanmış H1 ve H4 mumları kontrol ediliyor.</div>
+<div class="levels"><div class="level"><small>GİRİŞ (ENTRY)</small><b id="entry">—</b></div><div class="level"><small>STOP LOSS (SL)</small><b id="sl">—</b></div><div class="level"><small>HEDEF 1 (TP1)</small><b id="tp1">—</b></div><div class="level"><small>HEDEF 2 (TP2)</small><b id="tp2">—</b></div></div>
+<div class="status" id="status">Veri bağlantısı kuruluyor…</div></section>
+<section class="card"><div class="label">TREND KONTROLÜ</div><div class="row" style="margin-top:12px"><div class="stat"><small>H1 YÖNÜ</small><b id="h1">—</b></div><div class="stat"><small>TAMAMLANMIŞ H4 YÖNÜ</small><b id="h4">—</b></div><div class="stat"><small>GÜNCEL ALTIN FİYATI</small><b id="price">—</b></div><div class="stat"><small>VERİ ZAMANI</small><b id="time">—</b></div></div></section>
+<p class="muted" style="margin-top:18px">Teknik gösterge çıktısıdır, kazanç garantisi değildir. Sinyal yalnızca veri güncel ve H1/H4 teknik koşulları uyumlu olduğunda gösterilir. Otomatik emir gönderilmez.</p>
+</main><script>
+const $=id=>document.getElementById(id);const fmt=v=>v==null||!Number.isFinite(Number(v))?"—":Number(v).toFixed(2);
+function wait(msg){$("decision").textContent="İŞLEM YOK";$("decision").className="decision wait";$("entry").textContent=$("sl").textContent=$("tp1").textContent=$("tp2").textContent="—";$("reason").textContent=msg||"Teknik koşullar henüz oluşmadı."}
+async function load(){const b=$("refresh");b.disabled=true;b.textContent="Yükleniyor…";$("status").textContent="XAUUSD verisi alınıyor…";try{const r=await fetch("/api/gold-edge",{cache:"no-store"});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.message||d.error||"Veri alınamadı");const s=d.signal||{};$("price").textContent=fmt(d.quote?.price);$("time").textContent=d.quote?.timestamp?new Date(d.quote.timestamp).toLocaleString("tr-TR"):"—";$("h1").textContent=s.h1Trend||"—";$("h4").textContent=s.h4Trend||"—";const valid=(s.status==="BUY"||s.status==="SELL")&&Number.isFinite(Number(s.entry))&&Number.isFinite(Number(s.sl))&&Number.isFinite(Number(s.tp));if(valid){$("decision").textContent=s.status==="BUY"?"AL (BUY)":"SAT (SELL)";$("decision").className="decision "+(s.status==="BUY"?"buy":"sell");$("entry").textContent=fmt(s.entry);$("sl").textContent=fmt(s.sl);$("tp1").textContent=fmt(s.tp1);$("tp2").textContent=fmt(s.tp2);$("reason").textContent="H1 ve tamamlanmış H4 yönü aynı; teknik filtreler onay verdi."}else{wait(s.reason==="H1_H4_NOT_ALIGNED"?"H1 ve H4 yönü aynı değil. Yeni mumları bekle.":s.reason==="MACD_HISTOGRAM_NOT_CONFIRMED"?"MACD yön onayı henüz yok.":"Şu anda geçerli AL/SAT koşulu yok.");}
+$("status").textContent="Veri: "+(d.provider||"Twelve Data")+" · H1/H4 mumları kontrol edildi · "+(d.marketSession?.status||"DURUM BİLİNMİYOR");}catch(e){wait("Veri doğrulanamadı; eski veriden sinyal gösterilmiyor.");$("status").textContent="Bağlantı: "+e.message}finally{b.disabled=false;b.textContent="↻ Veriyi yenile"}}
+$("refresh").addEventListener("click",load);load();</script></body></html>
