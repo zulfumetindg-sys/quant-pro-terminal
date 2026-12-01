@@ -28,7 +28,7 @@ jobs:
             --output data/secondary/xauusd_raw_spread_h1.csv
           echo "50e80d0cc3639cfb2e7170d887d8529d39bfadb15f0c86b7c03441748a29ac1c  data/secondary/xauusd_raw_spread_h1.csv" | sha256sum --check
       - name: Convert and audit source feed
-        run: node scripts/convert-secondary-xauusd-h1.js data/secondary/xauusd_raw_spread_h1.csv reports/secondary-xauusd-h1-conversion.json
+        run: node scripts/convert-secondary-xauusd-h1.js data/secondary/xauusd_raw_spread_h1.csv /tmp/XAUUSD_secondary_h1.csv reports/secondary-xauusd-h1-conversion.json
       - name: Run deterministic regression suite
         run: npm install --ignore-scripts --no-audit --no-fund && npm test
       - name: Run fixed-rule multi-year walk-forward
