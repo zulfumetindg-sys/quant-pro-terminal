@@ -17,7 +17,7 @@ Status: research only; production branch unchanged.
 - Development: 2022–2023. Previously inspected evaluation: 2024–2025. New 2026 evaluation: 2026-01-01 to 2026-10-01 15:00 UTC, including the final complete H1 bar.
 - 95% expectancy intervals: circular moving-block bootstrap, 2,000 replicates, block length 10 trades. They are uncertainty estimates, not live win probabilities.
 
-## Six-strategy comparison at $0.20 slippage per side
+## Seven-strategy comparison at $0.20 slippage per side
 
 | Strategy | 2022–23 development | 2024–25 evaluation | 2026 YTD evaluation |
 |---|---:|---:|---:|
@@ -27,6 +27,7 @@ Status: research only; production branch unchanged.
 | Asia range breakout | 170; PF 0.717; -0.2137R/trade | 156; PF 0.942; -0.0400R/trade | 39; PF 1.376; +0.2235R/trade (small sample) |
 | RSI(2) reclaim + H4 trend | 473; PF 0.835; -0.1166R/trade | 458; PF 1.088; +0.0566R/trade | 169; PF 1.056; +0.0362R/trade |
 | EMA20 wick reclaim + H4 trend | 359; PF 0.913; -0.0603R/trade | 339; PF 0.938; -0.0424R/trade | 118; PF 0.914; -0.0590R/trade |
+| 20-bar breakout + 1–4 bar retest | 247; PF 1.007; +0.0043R/trade | 277; PF 1.150; +0.0933R/trade | 91; PF 1.173; +0.1035R/trade (small sample) |
 
 ## Cost stress
 
@@ -39,6 +40,7 @@ The 20-bar breakout was also positive in 2026 YTD (107 trades, PF 1.394, +0.2294
 A fixed H4 EMA8/EMA20 separation grid was tested only on 2022–2023. No candidate met the predeclared gate of at least 100 trades, PF > 1, and a 95% lower expectancy bound > 0.
 
 - H4 separation >= 0.08%: 500 trades, PF 1.024, +0.0161R/trade, 95% CI [-0.0972,+0.1287].
+- Breakout/retest: 247 development trades, PF 1.007, +0.0043R/trade, 95% CI [-0.1504,+0.1672].
 - H4 separation >= 0.04%: 536 trades, PF 0.992, -0.0052R/trade, 95% CI [-0.1130,+0.1043].
 - Other tested H4 thresholds also failed the gate.
 
@@ -47,7 +49,7 @@ The 2026 data was not used to select these filters.
 ## Why this is not yet a live-trading recommendation
 
 1. The baseline's 2026 result is promising, including a positive bootstrap lower bound, but it does not generalize to the earlier development and evaluation regimes.
-2. The breakout candidate's 2026 result is less certain and contradicts its negative development result.
+2. The 20-bar breakout and breakout/retest candidates have positive later-period point estimates, but both have development confidence intervals crossing zero; the original breakout is negative in development.
 3. The other candidates either have too few trades or negative expectancy in at least one major partition.
 4. The H4 trend-strength filter screen did not identify a statistically supported development-only filter.
 5. The feed and cost model are not XM execution parity; commissions and swaps are not included.
@@ -62,6 +64,6 @@ The 2026 data was not used to select these filters.
 
 ## Workflow provenance
 
-- Six-strategy / 2026 holdout workflow artifact: `xauusd-entry-strategy-comparison`, run `46687919595`.
+- Seven-strategy / 2026 holdout and development-screen workflow artifact: `xauusd-entry-strategy-comparison`, run `46688455311`.
 - H4 development-only screen artifact: `xauusd-entry-strategy-comparison`, run `46688168805`.
 - Both reports were generated from the research branch; production was not changed.
