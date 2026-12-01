@@ -15,8 +15,7 @@ const PERIODS = [
 const STOP_ATR = 1.5, TARGET_R = 2, MAX_HOLD_HOURS = 72;
 
 function csvRows(file) {
-  const lines=fs.readFileSync(file,"utf8").replace(/^\uFEFF/,"").trim().split(/\r?
-/);
+  const lines=fs.readFileSync(file,"utf8").replace(/^\uFEFF/,"").trim().split(/\r?\n/);
   const headers=lines.shift().split(",").map(x=>x.trim().toLowerCase());
   return lines.map(line=>{
     const cells=line.split(","), row={};
