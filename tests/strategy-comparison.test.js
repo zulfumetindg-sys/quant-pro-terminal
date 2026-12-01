@@ -66,7 +66,7 @@ test("breakout model emits a BUY only after a completed close clears the prior 2
   const h4=require("../api/backtest").__test.makeH4(h1);
   const d1=engine.aggregateD1(h1);
   const indicators=require("../api/backtest").__test.buildIndicators(h1);
-  const i=h1.length-5;
+  const i=h1.length-5; indicators.histogram[i]=1;
   const closeTime=h1[i].time+3600000;
   const h4Index=h4.findIndex(x=>x.end>closeTime)-1;
   const d1Index=engine.findD1Index(d1,closeTime);
@@ -79,7 +79,7 @@ test("pullback model rejects a trend candle that never touched EMA20",()=>{
   const h1=candles(24*80);
   const core=require("../api/backtest").__test;
   const h4=core.makeH4(h1), d1=engine.aggregateD1(h1), indicators=core.buildIndicators(h1);
-  const i=h1.length-5, closeTime=h1[i].time+3600000;
+  const i=h1.length-5, closeTime=h1[i].time+3600000; indicators.histogram[i]=1;
   const h4Index=h4.findIndex(x=>x.end>closeTime)-1, d1Index=engine.findD1Index(d1,closeTime);
   const result=engine.candidateSignal("A_PULLBACK_RECLAIM","OFF",h1,h4,d1,indicators,i,h4Index,d1Index);
   assert.equal(result.signal,null);
