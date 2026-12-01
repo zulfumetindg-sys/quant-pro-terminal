@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { __test } = require("./signal-engine");
+const { __test } = require("../api/signal-engine");
 
 test("XM gold session rejects Sunday signals even when the data provider has a fresh quote", () => {
   const session = __test.getXmGoldMarketSession(Date.parse("2026-11-29T16:56:00.000Z"));

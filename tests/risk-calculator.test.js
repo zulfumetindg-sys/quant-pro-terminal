@@ -17,7 +17,7 @@ test("enforces 2 percent maximum risk cap",()=>{
 });
 
 test("calculates stepped volume without exceeding risk budget",()=>{
- const r=calculate({balanceEUR:160,riskPercent:2,entryPrice:2650,stopPrice:2649,contractSize:1,usdToEur:0.92,minVolume:0.01,volumeStep:0.01,roundTripCostEURPerLot:1});
+ const r=calculate({balanceEUR:160,riskPercent:2,entryPrice:2650,stopPrice:2649,contractSize:100,usdToEur:0.92,minVolume:0.01,volumeStep:0.01,roundTripCostEURPerLot:1});
  assert.equal(r.ok,true);
  assert.equal(r.volume,0.03);
  assert.ok(r.estimatedRiskEUR<=r.riskBudgetEUR);
