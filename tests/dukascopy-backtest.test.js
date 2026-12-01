@@ -50,7 +50,7 @@ test("paired execution engine returns an explicit research-only result without i
   const ask=sampleRows(0.3,600);
   const paired=bid.map((b,i)=>({time:b.time,bid:b,ask:ask[i]}));
   const result=engine.executableBacktest(paired,0.1);
-  assert.equal(result.strategy,"LIVE_H1_H4_EMA_MACD_CONTROL_EXECUTED_ON_DUKASCOPY_BID_ASK_OHLC");
+  assert.equal(result.strategy,"LIVE_H1_H4_EMA_MACD_CONTROL_EXECUTED_ON_BID_ASK_OHLC");
   assert.equal(result.slippagePerSideUSD,0.1);
   assert.ok(result.metrics.trades>=0);
   assert.equal(result.metrics.sampleStatus,result.metrics.trades>=100?"INITIAL_REVIEW_THRESHOLD_REACHED":"INSUFFICIENT_SAMPLE");
@@ -58,4 +58,5 @@ test("paired execution engine returns an explicit research-only result without i
 
 test("CLI requires both bid and ask files",()=>{
   assert.throws(()=>engine.parseArgs(["--bid","bid.csv"]),/USAGE:/);
+  assert.equal(engine.parseArgs(["--bid","b.csv","--ask","a.csv","--provider","HistData"]).provider,"HistData");
 });
