@@ -36,8 +36,15 @@ function loadCandles(file) {
 }
 
 function strategySignal(candles, h4, indicators, i, h4Index, strategy) {
-  if (strategy === "BASELINE_EMA_MACD") {
-    return engine.getSignal(candles, h4, indicators, i, h4Index, { includeDiagnostics: false });
+  if (strategy === "BASELINE_EMA_MACD" || strategy.startsWith("EMA_STRENGTH_")) {
+    const signal = engine.getSignal(candles, h4, indicators, i, h4Index, {
+      includeDiagnostics: strategy !== "BASELINE_EMA_MACD"
+    });
+    if (!signal || strategy === "BASELINE_EMA_MACD") return signal;
+    const threshold = Number(strategy.slice("EMA_STRENGTH_".length));
+    const strength = signal.trendDiagnostics?.h1EmaSpreadAtr;
+    return Number.isFinite(threshold) && Number.isFinite(strength) && strength >= threshold
+      ? signal : null;
   }
   if (h4Index < 20 || i < 21) return null;
   const h4Side = engine.trend(h4, h4Index, 8, 20);
