@@ -12,7 +12,7 @@ test("2026 YTD is a separate untouched holdout and not mixed into development",(
   const period=PERIODS.find(x=>x.name==="2026_YTD");
   assert.equal(period?.partition,"UNSEEN_2026_HOLDOUT");
   assert.equal(period?.start,"2026-01-01T00:00:00Z");
-  assert.equal(period?.end,"2026-10-02T00:00:00Z");
+  assert.equal(period?.end,"2026-10-01T15:00:00Z");
   assert.equal(PERIODS.filter(x=>x.partition==="DEVELOPMENT").length,2);
 });
 
