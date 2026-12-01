@@ -9,7 +9,7 @@ const PERIODS = [
   {name:"2022",start:"2022-01-01T00:00:00Z",end:"2023-01-01T00:00:00Z",partition:"DEVELOPMENT"},
   {name:"2023",start:"2023-01-01T00:00:00Z",end:"2024-01-01T00:00:00Z",partition:"DEVELOPMENT"},
   {name:"2024",start:"2024-01-01T00:00:00Z",end:"2025-01-01T00:00:00Z",partition:"HOLDOUT"},
-  {name:"2025",start:"2025-01-01T00:00:00Z",end:"2026-01-01T00:00:00Z",partition:"HOLDOUT"}
+  {name:"2025",start:"2025-01-01T00:00:00Z",end:"2026-01-01T00:00:00Z",partition:"HOLDOUT"},\n  {name:"2026_YTD",start:"2026-01-01T00:00:00Z",end:"2026-12-01T00:00:00Z",partition:"HOLDOUT"}
 ];
 const STOP_ATR = 1.5, TARGET_R = 2, MAX_HOLD_HOURS = 72;
 
@@ -99,7 +99,7 @@ function run(inputDir,outputFile) {
     }
     reports.push({symbol,data:{candles:candles.length,first:new Date(candles[0].time).toISOString(),last:new Date(candles.at(-1).time).toISOString(),h4Candles:h4.length,gapsOver96Hours:gaps.length,largestGaps:gaps.sort((a,b)=>b.gapHours-a.gapHours).slice(0,8)}});
   }
-  const output={report:"MULTI_ASSET_H1_H4_COMPARISON",symbols:SYMBOLS,strategies:STRATEGIES,protocol:{signal:"completed H1 close + completed H4 EMA8/20 trend",entry:"next H1 open",stop:"1.5 x ATR14 (minimum 0.1% entry)",target:"2R",maxHoldHours:MAX_HOLD_HOURS,spreadAndSlippage:"ZERO; gross technical comparison only, not net profitability",development:["2022","2023"],holdout:["2024","2025"],noParameterTuningOnHoldout:true},results:reports,warning:"Gross historical simulation, no spread/commission/swap/slippage. Development years with insufficient warmup or unexplained data gaps are excluded; inspect data gap diagnostics before selection. Cross-asset R comparison is a strategy screen, not proof of live profitability."};
+  const output={report:"MULTI_ASSET_H1_H4_COMPARISON",symbols:SYMBOLS,strategies:STRATEGIES,protocol:{signal:"completed H1 close + completed H4 EMA8/20 trend",entry:"next H1 open",stop:"1.5 x ATR14 (minimum 0.1% entry)",target:"2R",maxHoldHours:MAX_HOLD_HOURS,spreadAndSlippage:"ZERO; gross technical comparison only, not net profitability",development:["2022","2023"],holdout:["2024","2025","2026_YTD"],noParameterTuningOnHoldout:true},results:reports,warning:"Gross historical simulation, no spread/commission/swap/slippage. Development years with insufficient warmup or unexplained data gaps are excluded; inspect data gap diagnostics before selection. Cross-asset R comparison is a strategy screen, not proof of live profitability."};
   const json=JSON.stringify(output,null,2)+"\n";
   fs.mkdirSync(path.dirname(path.resolve(outputFile)),{recursive:true});fs.writeFileSync(outputFile,json);process.stdout.write(json);
 }
