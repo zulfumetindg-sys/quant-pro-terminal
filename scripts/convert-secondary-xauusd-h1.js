@@ -35,7 +35,7 @@ function convert(inputFile, outputFile, reportFile = null) {
     rows.push({
       timestamp, datetime: new Date(timestamp).toISOString().replace(".000Z", "Z"),
       open: prices[0], high: prices[1], low: prices[2], close: prices[3],
-      spreadUSD: validSpread ? Number(Math.max(0.50, spreadPoints * 0.001).toFixed(5)) : null
+      spreadUSD: validSpread ? Number(Math.max(0.50, spreadPoints * 0.01).toFixed(5)) : null
     });
   }
   rows.sort((a, b) => a.timestamp - b.timestamp);
@@ -52,7 +52,7 @@ function convert(inputFile, outputFile, reportFile = null) {
     sourceUrl: "https://github.com/sepaulresearch/market-datasets",
     license: "CC BY 4.0; attribution required",
     priceBasis: "BID OHLC; not XM quotes",
-    sourceSpreadUnit: "points of 0.001 USD; positive observations floored at 0.50 USD for conservative cross-feed cost modeling",
+    sourceSpreadUnit: "points of 0.01 USD; positive observations floored at 0.50 USD for conservative cross-feed cost modeling",
     candleCount: unique.length,
     firstCandle: unique[0].datetime,
     lastCandle: unique[unique.length - 1].datetime,
