@@ -27,6 +27,7 @@ function convertRows(rows) {
   let bidAskRows = 0;
   let bidOnlyRows = 0;
   let invalidRows = 0;
+  const observedOpenSpreads = [];
 
   for (const row of rows) {
     const ts = finite(row.ts);
@@ -39,6 +40,7 @@ function convertRows(rows) {
         ask[2] >= bid[2] && ask[3] >= bid[3]) {
       prices = bid.map((x, i) => (x + ask[i]) / 2);
       bidAskRows++;
+      observedOpenSpreads.push(ask[0] - bid[0]);
     } else {
       bidOnlyRows++;
     }
@@ -62,7 +64,22 @@ function convertRows(rows) {
       deduped[deduped.length - 1] = candle;
     } else deduped.push(candle);
   }
-  return { candles: deduped, bidAskRows, bidOnlyRows, invalidRows, duplicateRows: output.length - deduped.length };
+  const percentile = p => {
+    if (!observedOpenSpreads.length) return null;
+    const sorted = [...observedOpenSpreads].sort((a, b) => a - b);
+    return Number(sorted[Math.floor((sorted.length - 1) * p)].toFixed(5));
+  };
+  return {
+    candles: deduped, bidAskRows, bidOnlyRows, invalidRows,
+    duplicateRows: output.length - deduped.length,
+    observedOpenSpreadUSD: {
+      sampleCount: observedOpenSpreads.length,
+      median: percentile(0.50),
+      p90: percentile(0.90),
+      p95: percentile(0.95),
+      note: "Source-feed spread observations, not XM spread or guaranteed execution cost."
+    }
+  };
 }
 
 function csvEscape(value) {
@@ -101,6 +118,7 @@ function run(inputDir, outputFile) {
     bidOnlyRows: converted.bidOnlyRows,
     invalidRows: converted.invalidRows,
     duplicateRows: converted.duplicateRows,
+    observedOpenSpreadUSD: converted.observedOpenSpreadUSD,
     outputFile,
     executionPriceWarning: "Mid/bid historical bars are not XM executable quotes. Existing engine spread/slippage assumptions remain model assumptions, not broker-verified costs."
   };
