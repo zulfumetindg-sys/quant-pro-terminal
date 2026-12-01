@@ -59,7 +59,7 @@ function tradeAt(c, i, sig, slip, last) {
       exit=buy?x.close-slip:x.close+SPREAD+slip;
     else continue;
     const pnl=buy?exit-entry:entry-exit;
-    return {side:sig.side,netR:+(pnl/risk).toFixed(4)};
+    return {side:sig.side,netR:+(pnl/risk).toFixed(4),exitIndex:j};
   }
   return null;
 }
