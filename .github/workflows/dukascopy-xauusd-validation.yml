@@ -1,0 +1,73 @@
+name: QUANT PRO Dukascopy XAUUSD bid ask validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      date_from:
+        description: "UTC start date (inclusive)"
+        required: true
+        default: "2021-01-01"
+        type: string
+      date_to:
+        description: "UTC end date (exclusive)"
+        required: true
+        default: "2026-12-01"
+        type: string
+      slippage:
+        description: "USD slippage per side, comma-separated"
+        required: true
+        default: "0.10,0.20,0.30"
+        type: string
+
+jobs:
+  dukascopy-xauusd-bid-ask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout research branch
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install project dependencies
+        run: npm install --ignore-scripts
+      - name: Validate requested date range
+        env:
+          DATE_FROM: ${{ inputs.date_from }}
+          DATE_TO: ${{ inputs.date_to }}
+        run: |
+          [[ "$DATE_FROM" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
+          [[ "$DATE_TO" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
+          [[ "$DATE_FROM" < "$DATE_TO" ]]
+      - name: Download Dukascopy XAUUSD H1 bid candles
+        env:
+          DATE_FROM: ${{ inputs.date_from }}
+          DATE_TO: ${{ inputs.date_to }}
+        run: |
+          mkdir -p /tmp/dukascopy
+          npx --yes dukascopy-node@1.51.1 -i xauusd -from "$DATE_FROM" -to "$DATE_TO" -t h1 -p bid -f csv -dir /tmp/dukascopy -bs 5 -bp 2000 -ch -r 3 -re
+      - name: Download Dukascopy XAUUSD H1 ask candles
+        env:
+          DATE_FROM: ${{ inputs.date_from }}
+          DATE_TO: ${{ inputs.date_to }}
+        run: |
+          npx --yes dukascopy-node@1.51.1 -i xauusd -from "$DATE_FROM" -to "$DATE_TO" -t h1 -p ask -f csv -dir /tmp/dukascopy -bs 5 -bp 2000 -ch -r 3 -re
+      - name: Run paired bid ask research backtest
+        env:
+          SLIPPAGE: ${{ inputs.slippage }}
+        run: |
+          BID_FILE="$(find /tmp/dukascopy -maxdepth 1 -type f -iname '*bid*.csv' | head -n 1)"
+          ASK_FILE="$(find /tmp/dukascopy -maxdepth 1 -type f -iname '*ask*.csv' | head -n 1)"
+          test -n "$BID_FILE"
+          test -n "$ASK_FILE"
+          node scripts/run-dukascopy-xauusd-backtest.js --bid "$BID_FILE" --ask "$ASK_FILE" --slippage "$SLIPPAGE" --out /tmp/dukascopy-xauusd-report.json
+      - name: Upload reproducible data and report
+        uses: actions/upload-artifact@v4
+        with:
+          name: quant-pro-dukascopy-xauusd-bid-ask-report
+          path: |
+            /tmp/dukascopy/*.csv
+            /tmp/dukascopy-xauusd-report.json
+          if-no-files-found: error
+          retention-days: 30
