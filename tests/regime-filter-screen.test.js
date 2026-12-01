@@ -5,6 +5,7 @@ const {THRESHOLDS,H4_THRESHOLDS,DEV_PERIODS}=require("../scripts/run-regime-filt
 const {THRESHOLDS:ADX_THRESHOLDS,DEVELOPMENT:ADX_DEVELOPMENT,adxSeries}=require("../scripts/run-adx-regime-screen");
 const {DEVELOPMENT:D1_DEVELOPMENT,CANDIDATES:D1_CANDIDATES,buildD1Diagnostics}=require("../scripts/run-d1-confirmation-screen");
 const {DEVELOPMENT:SESSION_DEVELOPMENT,CANDIDATES:SESSION_CANDIDATES}=require("../scripts/run-session-screen");
+const {DEVELOPMENT:EXIT_DEVELOPMENT,CANDIDATES:EXIT_CANDIDATES,customTrade}=require("../scripts/run-exit-policy-screen");
 const {strategySignal}=require("../scripts/run-entry-strategy-comparison");
 
 test("regime screen is a fixed development-only threshold grid",()=>{
@@ -21,6 +22,26 @@ test("ADX screen uses a fixed grid and development years only",()=>{
 });
 
 
+
+
+test("exit policy screen is fixed and development-only",()=>{
+ assert.deepEqual(EXIT_DEVELOPMENT.map(p=>p.name),["2022","2023"]);
+ assert.deepEqual(EXIT_CANDIDATES,["FIXED_2R","H1_EMA20_CLOSE","H1_EMA50_CLOSE","H1_MACD_FLIP","H4_TREND_FLIP"]);
+});
+
+test("EMA20 close exit occurs only after the completed H1 candle confirms the exit",()=>{
+ const candles=[
+  {time:0,open:100,high:101,low:99,close:100},
+  {time:3600000,open:100,high:103,low:99,close:102},
+  {time:7200000,open:102,high:103,low:100,close:100}
+ ];
+ const indicators={e20:[101,101,101],e50:[99,99,99],histogram:[1,1,1]};
+ const h4=[];
+ const trade=customTrade(candles,h4,indicators,0,{side:"BUY",atr:2},"H1_EMA20_CLOSE",2);
+ assert.equal(trade.exitReason,"H1_EMA20_CLOSE");
+ assert.equal(trade.exitIndex,2);
+ assert.ok(trade.netR<0);
+});
 
 test("session screen has fixed timezone-aware windows and development-only dates",()=>{
  assert.deepEqual(SESSION_DEVELOPMENT.map(p=>p.name),["2022","2023"]);
