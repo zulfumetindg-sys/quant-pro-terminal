@@ -1,6 +1,6 @@
 
 const { measureVolatilityShock } = require("../lib/volatility");
-const { runComparison } = require("./strategy-comparison-engine");
+const { runComparison } = require("../lib/strategy-comparison-engine");
 
 const SYMBOL = "XAU/USD";
 const STOP_ATR = 1.5;
