@@ -8,7 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const engine = require("../api/backtest").__test;
 
-const STRATEGIES = ["BASELINE_EMA_MACD", "PULLBACK_RECLAIM_EMA20", "BREAKOUT_20_H1", "ASIA_RANGE_BREAKOUT"];
+const STRATEGIES = ["BASELINE_EMA_MACD", "PULLBACK_RECLAIM_EMA20", "BREAKOUT_20_H1", "ASIA_RANGE_BREAKOUT", "RSI2_RECLAIM_H4_TREND", "EMA20_WICK_RECLAIM_H4"];
 const PERIODS = [
   { name: "2022", start: "2022-01-01T00:00:00Z", end: "2023-01-01T00:00:00Z", partition: "DEVELOPMENT" },
   { name: "2023", start: "2023-01-01T00:00:00Z", end: "2024-01-01T00:00:00Z", partition: "DEVELOPMENT" },
@@ -80,6 +80,30 @@ function strategySignal(candles, h4, indicators, i, h4Index, strategy) {
     const distance = Math.abs(nextOpen - candle.close) / candle.close * 100;
     if (distance > MAX_ENTRY_DISTANCE_PERCENT) return null;
     return { side, atr, entryDistancePercent: distance, asiaRangeHigh: rangeHigh, asiaRangeLow: rangeLow };
+  }
+  if (strategy === "RSI2_RECLAIM_H4_TREND" || strategy === "EMA20_WICK_RECLAIM_H4") {
+    if (h4Index < 20 || i < 2) return null;
+    const h4Side = engine.trend(h4, h4Index, 8, 20);
+    const close = candles[i].close, prevClose = candles[i - 1].close;
+    const fast = indicators.e20[i], slow = indicators.e50[i];
+    const prevFast = indicators.e20[i - 1], atr = indicators.atr[i];
+    if (![close,prevClose,fast,slow,prevFast,atr].every(Number.isFinite) || atr <= 0) return null;
+    let side = null;
+    if (strategy === "RSI2_RECLAIM_H4_TREND") {
+      const currentRsi = indicators.rsi2?.[i], previousRsi = indicators.rsi2?.[i - 1];
+      if (!Number.isFinite(currentRsi) || !Number.isFinite(previousRsi)) return null;
+      if (h4Side === "BUY" && fast > slow && close > slow && previousRsi <= 10 && currentRsi > 10) side = "BUY";
+      if (h4Side === "SELL" && fast < slow && close < slow && previousRsi >= 90 && currentRsi < 90) side = "SELL";
+    } else {
+      if (h4Side === "BUY" && fast > slow && prevClose > prevFast && candles[i].low <= fast && close > fast) side = "BUY";
+      if (h4Side === "SELL" && fast < slow && prevClose < prevFast && candles[i].high >= fast && close < fast) side = "SELL";
+    }
+    if (!side) return null;
+    const nextOpen = candles[i + 1]?.open;
+    if (!Number.isFinite(nextOpen) || nextOpen <= 0) return null;
+    const distance = Math.abs(nextOpen - close) / close * 100;
+    if (distance > MAX_ENTRY_DISTANCE_PERCENT) return null;
+    return { side, atr, entryDistancePercent: distance };
   }
   if (h4Index < 20 || i < 21) return null;
   const h4Side = engine.trend(h4, h4Index, 8, 20);
@@ -238,6 +262,15 @@ function runOne(candles, h4, indicators, strategy, period, spreadUSD, slippage) 
 
 function run(file, outputFile) {
   const candles=loadCandles(file), h4=engine.makeH4(candles), indicators=engine.buildIndicators(candles);
+  indicators.rsi2 = Array(candles.length).fill(null);
+  for (let i=2;i<candles.length;i++) {
+    let gains=0,losses=0;
+    for (let j=i-1;j<=i;j++) {
+      const change=candles[j].close-candles[j-1].close;
+      if (change>0) gains+=change; else losses-=change;
+    }
+    indicators.rsi2[i] = gains===0 && losses===0 ? 50 : losses===0 ? 100 : gains===0 ? 0 : 100-(100/(1+gains/losses));
+  }
   const spreadUSD=0.50, slippages=[0.10,0.20,0.30];
   const results=[];
   for(const strategy of STRATEGIES) for(const slippage of slippages) {
