@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - research/strategy-comparison-v1
+      - research/standalone-gold-app
   pull_request:
     branches:
       - preview-push-alerts
