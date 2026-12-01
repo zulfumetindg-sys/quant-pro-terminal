@@ -8,7 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const engine = require("../api/backtest").__test;
 
-const STRATEGIES = ["BASELINE_EMA_MACD", "PULLBACK_RECLAIM_EMA20", "BREAKOUT_20_H1", "ASIA_RANGE_BREAKOUT", "RSI2_RECLAIM_H4_TREND", "EMA20_WICK_RECLAIM_H4"];
+const STRATEGIES = ["BASELINE_EMA_MACD", "PULLBACK_RECLAIM_EMA20", "BREAKOUT_20_H1", "ASIA_RANGE_BREAKOUT", "RSI2_RECLAIM_H4_TREND", "EMA20_WICK_RECLAIM_H4", "BREAKOUT_RETEST_20_H1"];
 const PERIODS = [
   { name: "2022", start: "2022-01-01T00:00:00Z", end: "2023-01-01T00:00:00Z", partition: "DEVELOPMENT" },
   { name: "2023", start: "2023-01-01T00:00:00Z", end: "2024-01-01T00:00:00Z", partition: "DEVELOPMENT" },
@@ -86,6 +86,36 @@ function strategySignal(candles, h4, indicators, i, h4Index, strategy) {
     const distance = Math.abs(nextOpen - candle.close) / candle.close * 100;
     if (distance > MAX_ENTRY_DISTANCE_PERCENT) return null;
     return { side, atr, entryDistancePercent: distance, asiaRangeHigh: rangeHigh, asiaRangeLow: rangeLow };
+  }
+  if (strategy === "BREAKOUT_RETEST_20_H1") {
+    if (h4Index < 20 || i < 25) return null;
+    const h4Side = engine.trend(h4, h4Index, 8, 20);
+    const candle = candles[i], close = candle.close, prevClose = candles[i - 1].close;
+    const fast = indicators.e20[i], slow = indicators.e50[i], histogram = indicators.histogram[i], atr = indicators.atr[i];
+    if (![close,prevClose,fast,slow,histogram,atr].every(Number.isFinite) || atr <= 0) return null;
+    let side = null;
+    for (let lookback = 1; lookback <= 4 && !side; lookback++) {
+      const breakoutIndex = i - lookback;
+      const prior = candles.slice(breakoutIndex - 20, breakoutIndex);
+      if (prior.length !== 20) continue;
+      const priorHigh = Math.max(...prior.map(c => c.high));
+      const priorLow = Math.min(...prior.map(c => c.low));
+      const breakout = candles[breakoutIndex];
+      const beforeBreakout = candles[breakoutIndex - 1]?.close;
+      if (!Number.isFinite(beforeBreakout)) continue;
+      if (h4Side === "BUY" && fast > slow && histogram > 0 &&
+          beforeBreakout <= priorHigh && breakout.close > priorHigh &&
+          candle.low <= priorHigh && close > priorHigh) side = "BUY";
+      if (h4Side === "SELL" && fast < slow && histogram < 0 &&
+          beforeBreakout >= priorLow && breakout.close < priorLow &&
+          candle.high >= priorLow && close < priorLow) side = "SELL";
+    }
+    if (!side) return null;
+    const nextOpen = candles[i + 1]?.open;
+    if (!Number.isFinite(nextOpen) || nextOpen <= 0) return null;
+    const distance = Math.abs(nextOpen - close) / close * 100;
+    if (distance > MAX_ENTRY_DISTANCE_PERCENT) return null;
+    return { side, atr, entryDistancePercent: distance };
   }
   if (strategy === "RSI2_RECLAIM_H4_TREND" || strategy === "EMA20_WICK_RECLAIM_H4") {
     if (h4Index < 20 || i < 2) return null;
