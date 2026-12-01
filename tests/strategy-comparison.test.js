@@ -3,7 +3,7 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const engine=require("../lib/strategy-comparison-engine");
 
-function candles(count=24*70) {
+function strongTrendCandles(count=24*80) {\n  const out=[]; const start=Date.UTC(2026,0,1); let p=2000;\n  for(let i=0;i<count;i++){const open=p,close=p+0.3;out.push({time:start+i*3600000,open,high:close+0.1,low:open-0.05,close});p=close;}\n  return out;\n}\n\nfunction candles(count=24*70) {
   const out=[];
   const start=Date.UTC(2026,0,1);
   let p=2000;
@@ -56,7 +56,7 @@ test("comparison exposes five fixed strategy variants and both cost stresses",()
 });
 
 test("breakout model emits a BUY only after a completed close clears the prior 20-bar high",()=>{
-  const h1=candles(24*80);
+  const h1=strongTrendCandles();
   const h4=require("../api/backtest").__test.makeH4(h1);
   const d1=engine.aggregateD1(h1);
   const indicators=require("../api/backtest").__test.buildIndicators(h1);
