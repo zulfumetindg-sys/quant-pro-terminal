@@ -38,7 +38,11 @@ test("bid/ask pairing rejects unpaired data and reports observed spread",()=>{
   assert.equal(paired.quality.pairedBars,502);
   assert.equal(paired.quality.spreadUSD.median,0.25);
   assert.equal(paired.quality.missingRatio,0);
+  assert.ok(paired.quality.medianBidPriceUSD>1000);
   assert.throws(()=>engine.pairBidAsk(bid,ask.slice(2)),/BID_ASK_TIMESTAMP_MISMATCH/);
+  const misScaled=sampleRows(50000,502);
+  const misScaledAsk=sampleRows(50000.25,502);
+  assert.throws(()=>engine.pairBidAsk(misScaled,misScaledAsk),/XAUUSD_PRICE_SCALE_SUSPECTED/);
 });
 
 test("paired execution engine returns an explicit research-only result without inventing a win rate",()=>{
