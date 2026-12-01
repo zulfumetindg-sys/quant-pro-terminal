@@ -40,6 +40,6 @@ test("forward candidate results never publish a win probability", () => {
   });
   const result = runForwardCandidateTests(candles, start, start + 48 * hour);
   for (const variant of result.results) {
-    assert.equal(variant.winProbability, undefined);
+    assert.equal(variant.winProbability, "UNAVAILABLE");
   }
 });
