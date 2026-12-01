@@ -3,6 +3,7 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const {THRESHOLDS,H4_THRESHOLDS,DEV_PERIODS}=require("../scripts/run-regime-filter-screen");
 const {THRESHOLDS:ADX_THRESHOLDS,DEVELOPMENT:ADX_DEVELOPMENT,adxSeries}=require("../scripts/run-adx-regime-screen");
+const {DEVELOPMENT:D1_DEVELOPMENT,CANDIDATES:D1_CANDIDATES,buildD1Diagnostics}=require("../scripts/run-d1-confirmation-screen");
 const {strategySignal}=require("../scripts/run-entry-strategy-comparison");
 
 test("regime screen is a fixed development-only threshold grid",()=>{
@@ -16,6 +17,27 @@ test("regime screen is a fixed development-only threshold grid",()=>{
 test("ADX screen uses a fixed grid and development years only",()=>{
  assert.deepEqual(ADX_THRESHOLDS,[10,15,20,25,30,35]);
  assert.deepEqual(ADX_DEVELOPMENT.map(p=>p.name),["2022","2023"]);
+});
+
+
+test("D1 screen is limited to 2022-2023 and uses fixed candidates",()=>{
+ assert.deepEqual(D1_DEVELOPMENT.map(p=>p.name),["2022","2023"]);
+ assert.deepEqual(D1_CANDIDATES,["D1_ALIGNMENT","D1_EMA_ORDER"]);
+});
+
+test("D1 confirmation is not visible until the UTC day is complete",()=>{
+ const candles=[];
+ for(let day=0;day<60;day++){
+  for(let hour=0;hour<24;hour++){
+   const close=100+day+hour/100;
+   candles.push({time:day*86400000+hour*3600000,open:close-0.01,high:close+0.1,low:close-0.1,close});
+  }
+ }
+ const result=buildD1Diagnostics(candles);
+ const lastHourOfDay49=49*24+23;
+ assert.equal(result.byH1[lastHourOfDay49-1],null);
+ assert.equal(result.byH1[lastHourOfDay49]?.confirmation,"BUY");
+ assert.ok(result.daily.length>=50);
 });
 
 test("Wilder ADX becomes high on a persistent one-directional trend",()=>{
