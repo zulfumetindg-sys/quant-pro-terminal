@@ -14,7 +14,7 @@ const PERIODS = [
   { name: "2023", start: "2023-01-01T00:00:00Z", end: "2024-01-01T00:00:00Z", partition: "DEVELOPMENT" },
   { name: "2024", start: "2024-01-01T00:00:00Z", end: "2025-01-01T00:00:00Z", partition: "FINAL_HOLDOUT" },
   { name: "2025", start: "2025-01-01T00:00:00Z", end: "2026-01-01T00:00:00Z", partition: "FINAL_HOLDOUT" },
-  { name: "2026_YTD", start: "2026-01-01T00:00:00Z", end: "2026-10-02T00:00:00Z", partition: "UNSEEN_2026_HOLDOUT" }
+  { name: "2026_YTD", start: "2026-01-01T00:00:00Z", end: "2026-10-01T15:00:00Z", partition: "UNSEEN_2026_HOLDOUT" }
 ];
 const STOP_ATR = 1.5;
 const TARGET_R = 2;
@@ -244,7 +244,8 @@ function runOne(candles, h4, indicators, strategy, period, spreadUSD, slippage) 
   if(gaps.length) return {status:"INTERNAL_DATA_GAP",metrics:null};
 
   let h4Index=-1, i=Math.max(60,candles.findIndex(c=>c.time>=start)-1);
-  const lastIndex=candles.findIndex(c=>c.time>=end)-1;
+  const firstAtOrAfterEnd=candles.findIndex(c=>c.time>=end);
+  const lastIndex=firstAtOrAfterEnd>=0 ? firstAtOrAfterEnd-1 : (candles[candles.length-1].time+3600000>=end ? candles.length-1 : -1);
   if(lastIndex<0) return {status:"PERIOD_NOT_CLOSED",metrics:null};
   const trades=[];
   while(i<lastIndex) {
@@ -301,7 +302,7 @@ function run(file, outputFile) {
     candleCount:candles.length,h4CandleCount:h4.length,
     firstCandle:new Date(candles[0].time).toISOString(),lastCandle:new Date(candles[candles.length-1].time).toISOString(),
     protocol:{
-      developmentYears:["2022","2023"],finalHoldoutYears:["2024","2025"],unseen2026Holdout:"2026-01-01 through 2026-10-01; evaluate once; no tuning",
+      developmentYears:["2022","2023"],finalHoldoutYears:["2024","2025"],unseen2026Holdout:"2026-01-01 through 2026-10-01 15:00 UTC; evaluate once; no tuning",
       holdoutUse:"2024-2025 previously inspected; 2026_YTD is a new unseen evaluation period; no parameter tuning on either",
       candidates:STRATEGIES,
       signalTiming:"COMPLETED_H1_CLOSE; ENTRY_NEXT_H1_OPEN",
