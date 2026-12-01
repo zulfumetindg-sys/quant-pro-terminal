@@ -11,10 +11,10 @@ on:
       date_from:
         description: "UTC start date (inclusive)"
         required: true
-        default: "2021-01-01"
+        default: "2026-01-05"
         type: string
       date_to:
-        description: "UTC end date (exclusive)"
+        description: "UTC end date (inclusive)"
         required: true
         default: "2026-12-01"
         type: string
@@ -27,7 +27,7 @@ on:
 jobs:
   dukascopy-xauusd-bid-ask:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - name: Checkout research branch
         uses: actions/checkout@v4
@@ -35,46 +35,55 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install project dependencies
-        run: npm install --ignore-scripts
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install project and market-data dependencies
+        run: |
+          npm install --ignore-scripts
+          python -m pip install --upgrade pip tradedesk-marketdata
       - name: Validate requested date range
         env:
           DATE_FROM_INPUT: ${{ inputs.date_from }}
           DATE_TO_INPUT: ${{ inputs.date_to }}
         run: |
-          DATE_FROM="${DATE_FROM_INPUT:-2021-01-01}"
+          DATE_FROM="${DATE_FROM_INPUT:-2026-01-05}"
           DATE_TO="${DATE_TO_INPUT:-2026-12-01}"
           [[ "$DATE_FROM" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
           [[ "$DATE_TO" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]]
-          [[ "$DATE_FROM" < "$DATE_TO" ]]
+          [[ "$DATE_FROM" < "$DATE_TO" || "$DATE_FROM" == "$DATE_TO" ]]
           echo "DATE_FROM=$DATE_FROM" >> "$GITHUB_ENV"
           echo "DATE_TO=$DATE_TO" >> "$GITHUB_ENV"
-      - name: Download Dukascopy XAUUSD H1 bid candles
+      - name: Probe direct Dukascopy tick feed and price scale
+        run: |
+          tradedesk-md-export --source dukascopy --symbols XAUUSD \
+            --from 2026-01-05 --to 2026-01-05 \
+            --cache-dir /tmp/dukascopy-probe --price-divisor 1000 \
+            --probe --probe-ticks 3 --workers 1 --connect-timeout 15 \
+            --read-timeout 90 --retries 3
+      - name: Download direct Dukascopy XAUUSD tick data and export paired H1 bid ask
         run: |
           mkdir -p /tmp/dukascopy
-          npx --yes dukascopy-node@1.51.1 -i xauusd -from "$DATE_FROM" -to "$DATE_TO" -t h1 -p bid -f csv -dir /tmp/dukascopy -bs 5 -bp 2000 -ch -r 3 -re
-      - name: Download Dukascopy XAUUSD H1 ask candles
-        env:
-          DATE_FROM: ${{ inputs.date_from }}
-          DATE_TO: ${{ inputs.date_to }}
-        run: |
-          npx --yes dukascopy-node@1.51.1 -i xauusd -from "$DATE_FROM" -to "$DATE_TO" -t h1 -p ask -f csv -dir /tmp/dukascopy -bs 5 -bp 2000 -ch -r 3 -re
+          tradedesk-md-export --source dukascopy --symbols XAUUSD \
+            --from "$DATE_FROM" --to "$DATE_TO" --resample 1H \
+            --out /tmp/dukascopy --cache-dir /tmp/dukascopy-cache \
+            --price-divisor 1000 --workers 1 --connect-timeout 15 \
+            --read-timeout 90 --retries 5
       - name: Run paired bid ask research backtest
         env:
           SLIPPAGE_INPUT: ${{ inputs.slippage }}
         run: |
           SLIPPAGE="${SLIPPAGE_INPUT:-0.10,0.20,0.30}"
-          BID_FILE="$(find /tmp/dukascopy -maxdepth 1 -type f -iname '*bid*.csv' | head -n 1)"
-          ASK_FILE="$(find /tmp/dukascopy -maxdepth 1 -type f -iname '*ask*.csv' | head -n 1)"
+          BID_FILE="$(find /tmp/dukascopy -maxdepth 1 -type f -iname '*_bid.csv' | head -n 1)"
+          ASK_FILE="$(find /tmp/dukascopy -maxdepth 1 -type f -iname '*_ask.csv' | head -n 1)"
           test -n "$BID_FILE"
           test -n "$ASK_FILE"
           node scripts/run-dukascopy-xauusd-backtest.js --bid "$BID_FILE" --ask "$ASK_FILE" --slippage "$SLIPPAGE" --out /tmp/dukascopy-xauusd-report.json
-      - name: Upload reproducible data and report
+      - name: Upload reproducible backtest report
         uses: actions/upload-artifact@v4
         with:
           name: quant-pro-dukascopy-xauusd-bid-ask-report
-          path: |
-            /tmp/dukascopy/*.csv
-            /tmp/dukascopy-xauusd-report.json
+          path: /tmp/dukascopy-xauusd-report.json
           if-no-files-found: error
           retention-days: 30
