@@ -7,7 +7,7 @@ const MARKET = "XAUUSD";
 const STOP_ATR = 1.5;
 const TARGET_R = 2.0;
 const MAX_ENTRY_DISTANCE_PERCENT = 0.50;
-const CACHE_TTL_MS = 60000;
+const CACHE_TTL_MS = 0;
 const MAX_QUOTE_AGE_MS = 180000;
 function getProviderMarketSession(quote) {
   if (quote && quote.status === "ok") {
@@ -590,46 +590,32 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles) {
 }
 
 async function getLatestQuote(key) {
-  const url = new URL("https://api.twelvedata.com/quote");
+  const startedAt = Date.now();
+  const url = new URL("https://api.twelvedata.com/price");
   url.searchParams.set("symbol", SYMBOL);
-  url.searchParams.set("interval", "1min");
-  url.searchParams.set("timezone", "UTC");
-
   const response = await fetch(url, {
-    headers: { Authorization: `apikey ${key}` }
+    headers: { Authorization: `apikey ${key}`, "Cache-Control": "no-cache" },
+    cache: "no-store"
   });
   const body = await response.json();
-  const price = Number(body.close);
-  // `timestamp` is the interval candle's opening time, not the latest quote update.
-  // Twelve Data defines last_quote_at as the last 1-minute candle timestamp; it is not an exchange tick timestamp.
-  const quoteTimestamp = Number(body.last_quote_at);
-
-  if (!response.ok || body.status === "error" ||
-      !Number.isFinite(price) || price <= 0) {
-    throw new Error(body.message || "QUOTE_DATA_UNAVAILABLE");
+  const price = Number(body.price);
+  const receivedAt = new Date().toISOString();
+  const latencyMs = Date.now() - startedAt;
+  if (!response.ok || body.status === "error" || !Number.isFinite(price) || price <= 0) {
+    throw new Error(body.message || "LIVE_PRICE_UNAVAILABLE");
   }
-  // A fresh last quote is not tradable when the provider says the market is closed.
-  // Fail closed if this required market-state field is absent or not explicitly true.
-  if (body.is_market_open === false) throw new Error("PROVIDER_MARKET_CLOSED");
-  if (body.is_market_open !== true) throw new Error("PROVIDER_MARKET_STATUS_UNAVAILABLE");
-  if (!Number.isFinite(quoteTimestamp) || quoteTimestamp <= 0) {
-    throw new Error("QUOTE_TIMESTAMP_UNAVAILABLE");
-  }
-
-  const ageMs = Date.now() - quoteTimestamp * 1000;
-  if (ageMs < 0 || ageMs > MAX_QUOTE_AGE_MS) {
-    throw new Error("QUOTE_STALE_OR_FUTURE");
-  }
-
+  // /price returns the provider's latest price, not a candle close.
+  // It does not expose a source tick timestamp, so do not fabricate one.
   return {
     status: "ok",
     price,
-    timestamp: new Date(quoteTimestamp * 1000).toISOString(),
-    ageSeconds: Math.floor(ageMs / 1000),
-    freshness: "LAST_1MIN_CANDLE_TIMESTAMP_VERIFIED_WITHIN_180_SECONDS",
-    timestampType: "LAST_1MIN_CANDLE",
-    priceType: "ONE_MINUTE_CANDLE_CLOSE",
-    source: "TWELVE_DATA_QUOTE_1MIN_CANDLE"
+    receivedAt,
+    latencyMs,
+    timestamp: null,
+    timestampType: "PROVIDER_TIMESTAMP_NOT_SUPPLIED",
+    priceType: "TWELVE_DATA_LATEST_PRICE",
+    freshness: "FETCHED_DIRECTLY_FROM_PRICE_ENDPOINT_NO_LOCAL_CACHE",
+    source: "TWELVE_DATA_PRICE_ENDPOINT"
   };
 }
 
@@ -646,17 +632,6 @@ module.exports = async function handler(req, res) {
 
   const key = process.env.TWELVE_DATA_API_KEY;
 
-  if (cachedPayload?.marketSession?.isOpen === true && cachedPayload && Date.now() - cachedAt < CACHE_TTL_MS) {
-    const quoteTime = Date.parse(cachedPayload.quote?.timestamp || "");
-    const quoteAge = Date.now() - quoteTime;
-    if (cachedPayload.quote?.status === "ok" &&
-        Number.isFinite(quoteTime) && quoteAge >= 0 &&
-        quoteAge <= MAX_QUOTE_AGE_MS) {
-      return res.status(200).json({ ...cachedPayload, cache: "HIT_60_SECONDS" });
-    }
-    cachedPayload = null;
-    cachedAt = 0;
-  }
   if (!key) {
     return res.status(503).json({
       ok: false,
@@ -796,7 +771,7 @@ module.exports = async function handler(req, res) {
       executionStatus: "SIGNALS_ONLY_RESEARCH",
       dailyCandleAlignment: "AGGREGATED_FROM_COMPLETED_H1_UTC_DAYS; DIAGNOSTIC_ONLY; EXECUTION_PLATFORM_DAY_ALIGNMENT_NOT_VERIFIED",
       warning:
-        "Ana sinyal yalnızca tamamlanmış H1 ve H4 mumlarıyla üretilir. D1 yalnızca yardımcı piyasa bağlamıdır, sinyali engellemez. Fiyat verisi 180 saniyeden eskiyse sinyal üretilmez. Bu teknik araştırma çıktısıdır; geçmiş başarı olasılığı bu kesin giriş modeli için henüz doğrulanmamıştır.",
+        "Ana sinyal yalnızca tamamlanmış H1 ve H4 mumlarıyla üretilir. D1 yalnızca yardımcı piyasa bağlamıdır, sinyali engellemez. Canlı fiyat Twelve Data /price uç noktasından önbelleksiz alınır; sağlayıcı kaynak zaman damgası sunmadığı için sunucu alış zamanı gösterilir. Bu teknik araştırma çıktısıdır; geçmiş başarı olasılığı bu kesin giriş modeli için henüz doğrulanmamıştır.",
       generatedAt: new Date().toISOString()
     };
     cachedPayload = payload;
