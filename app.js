@@ -27,49 +27,35 @@ function updateStats(signal, dataOnline) {
 function renderSignal(signal) {
   const box = $("goldSignal");
   if (!signal) {
-    box.innerHTML = '<p class="signal-muted">Altın sinyali henüz alınamadı.</p>';
+    box.innerHTML = '<p class="signal-error">Altın verisi henüz alınamadı.</p>';
     return;
   }
-
-  const side = signal.status || "WAIT";
-  const label = side === "BUY" ? "AL" : side === "SELL" ? "SAT" : "İŞLEM YOK";
-  const trend = value => value === "BUY" ? "YUKARI" : value === "SELL" ? "AŞAĞI" : "—";
-
+  const side = signal.status || "NONE";
+  const label = side === "BUY" ? "AL (BUY)" : side === "SELL" ? "SAT (SELL)" : "İŞLEM YOK";
+  const trend = signal.h1Trend === "BULLISH" ? "YUKARI" : signal.h1Trend === "BEARISH" ? "AŞAĞI" : "NÖTR";
+  const levels = side === "BUY" || side === "SELL";
+  const distanceText = "Canlı tick/alış-satış fiyatı alınmadı; girişe mesafe hesaplanmadı.";
   let html = '<div class="signal-top"><span class="signal-side ' +
     (side === "BUY" ? "buy" : side === "SELL" ? "sell" : "wait") +
-    '">' + label + '</span><span class="signal-muted">XAUUSD · H1 + tamamlanmış H4</span></div>';
-
+    '">' + label + '</span><span class="signal-muted">XAUUSD · M15 + H1</span></div>';
   html += '<div class="signal-grid">' +
-    '<div><small>Twelve Data son 1 dk mum kapanışı</small><b>' + fmt(signal.currentPrice) + '</b></div>' +
-    '<div><small>Varsayımsal giriş (son 1 dk mum close)</small><b>' + fmt(signal.entry) + '</b></div>' +
-    '<div><small>Stop loss</small><b>' + fmt(signal.sl) + '</b></div>' +
-    '<div><small>Take profit</small><b>' + fmt(signal.tp) + '</b></div>' +
-    '<div><small>Brüt risk / getiri (maliyet öncesi)</small><b>' + esc(signal.riskReward || "—") + '</b></div>' +
-    '<div><small>Son tamamlanmış H1 kapanışına mesafe</small><b>' + (signal.entryDistancePercent == null ? "—" : esc(signal.entryDistancePercent) + "%") + '</b></div>' +
+    '<div><small>Son tamamlanmış M15 kapanışı</small><b>' + fmt(signal.price) + '</b></div>' +
+    '<div><small>Sinyal giriş referansı</small><b>' + (levels ? fmt(signal.price) : "—") + '</b></div>' +
+    '<div><small>Stop loss</small><b>' + fmt(levels ? signal.sl : null) + '</b></div>' +
+    '<div><small>Take profit</small><b>' + fmt(levels ? signal.tp : null) + '</b></div>' +
+    '<div><small>Risk / getiri</small><b>' + (levels ? '1:1.6' : '—') + '</b></div>' +
+    '<div><small>Güncel fiyata giriş mesafesi</small><b>ÖLÇÜLMEDİ</b></div>' +
     '<div><small>Geçmiş kazanma oranı</small><b>' + esc(signal.historicalWinProbability || "UNAVAILABLE") + '</b></div>' +
-    '<div><small>H1 / H4 trendi</small><b>' + trend(signal.h1Trend) + ' / ' + trend(signal.h4Trend) + '</b></div>' +
-    '<div><small>Son H1 volatilite / önceki 14 H1 ortalaması</small><b>' +
-      (signal.volatilityShock && signal.volatilityShock.available ? Number(signal.volatilityShock.ratio).toFixed(2) + 'x' : 'VERİ YOK') +
-    '</b></div>' +
+    '<div><small>H1 ana yönü</small><b>' + trend + '</b></div>' +
+    '<div><small>M15 ATR / eşik</small><b>' + fmt(signal.atr) + ' / ' + fmt(signal.volThreshold) + '</b></div>' +
+    '<div><small>EMA21 uzama</small><b>' + (signal.ema21DistanceAtr == null ? "—" : esc(signal.ema21DistanceAtr) + "x ATR") + '</b></div>' +
+    '<div><small>RSI 14</small><b>' + fmt(signal.rsi) + '</b></div>' +
+    '<div><small>AL / SAT puanı</small><b>' + fmt(signal.bullishScore) + ' / ' + fmt(signal.bearishScore) + '</b></div>' +
     '</div>' +
-    '<p class="signal-muted">Volatilite ölçümü yalnızca tanısaldır; doğrulanmış eşik bulunmadığı için tek başına AL/SAT kararını engellemez.</p>';
-
-  html += '<p class="signal-muted">' + esc(signal.reason || signal.entryModelWarning || "Sinyal koşulları kontrol edildi.") + '</p>' +
-    '<p class="risk-note">RESEARCH_ONLY_NOT_TRADE_READY · Bu sistem emir göndermez. Bağımsız ileri test tamamlanmadığı için kazanma olasılığı üretilmez.</p>';
-  html += '<p class="risk-note">H4 mumları UTC 00:00 / 04:00 / 08:00 / 12:00 / 16:00 / 20:00 sınırlarında oluşturulur. XM MT5 sunucu saatiyle H4 hizalaması doğrulanmadı; XM grafiğiyle aynı H4 trendi varsayma.</p>' +
-    '<p class="risk-note">Geri testte giriş mesafesi sonraki H1 açılışıyla yaklaşık modellenir; canlı panelde son 1 dakikalık mum kapanışı kullanılır. Bu nedenle canlı ve tarihsel giriş koşulları birebir aynı değildir.</p>';
-
-
-  if (signal.signalId && signal.signalValidUntil) {
-    const validUntil = new Date(signal.signalValidUntil);
-    const validText = Number.isFinite(validUntil.getTime())
-      ? validUntil.toLocaleString("tr-TR")
-      : "DOĞRULANAMADI";
-    html += '<p class="signal-muted">Sinyal kimliği: ' + esc(signal.signalId) +
-      ' · Geçerlilik bitişi: ' + esc(validText) +
-      ' · Aynı H1 mumunda yeni sinyal değildir.</p>';
-  }
-
+    '<p class="signal-muted">' + distanceText + '</p>' +
+    '<p class="signal-muted">' + esc(signal.reason || "Sinyal koşulları kontrol edildi.") + '</p>' +
+    '<p class="risk-note">Strateji: EMA 9/21 · H1 EMA 21/50 + MACD · RSI 14 · ATR 14 · SL 1,8 ATR · TP 1,6R · aynı yönde 3 M15 mum bekleme. Emir gönderilmez.</p>' +
+    '<p class="risk-note">Kazanma olasılığı ancak yeterli ve aynı stratejiyle doğrulanmış geçmiş test bulunduğunda gösterilir. M15 kapanış fiyatı gerçek XM alış/satış fiyatı değildir.</p>';
   box.innerHTML = html;
 }
 
@@ -174,7 +160,7 @@ async function notifyNewSignal(signal) {
     }
     const sideLabel = signal.status === "BUY" ? "AL" : "SAT";
     await registration.showNotification("QUANT PRO · XAUUSD " + sideLabel, {
-      body: "Yeni H1 + tamamlanmış H4 sinyali. Giriş: " + (signal.entry ?? "—") +
+      body: "Yeni M15 + H1 sinyali. Giriş: " + (signal.entry ?? "—") +
         " · SL: " + (signal.sl ?? "—") + " · TP: " + (signal.tp ?? "—"),
       tag: "quant-pro-" + signal.signalId,
       renotify: false,
@@ -191,44 +177,55 @@ async function loadSignal(force = false) {
   const now = Date.now();
   const remaining = MIN_REFRESH_MS - (now - lastSignalRequestAt);
   if (!force && lastSignalRequestAt && remaining > 0) {
-    const seconds = Math.ceil(remaining / 1000);
-    setNotice("API kotası koruma modu", "Yeni veri isteği için " + seconds + " saniye bekle. Aynı dakika içinde tekrarlanan API çağrıları engelleniyor.", "ok");
+    setNotice("API kotası koruma modu", "Yeni veri isteği için " + Math.ceil(remaining / 1000) + " saniye bekle.", "ok");
     return;
   }
-
   const button = $("refreshBtn");
   button.disabled = true;
   button.textContent = "Altın verisi alınıyor…";
   lastSignalRequestAt = now;
-
   try {
-    const response = await fetchWithTimeout("/api/signal-engine", { cache: "no-store" }, 30000);
+    const response = await fetchWithTimeout("/api/gold-momentum?format=json", {cache:"no-store"}, 30000);
     const payload = await response.json();
-    if (!response.ok || !payload.ok) {
-      throw new Error(payload.message || payload.error || "Altın verisi alınamadı.");
+    if (!response.ok || !payload.ok || !payload.signal) {
+      throw new Error(payload.message || payload.error || "Gold Momentum verisi alınamadı.");
     }
-
-    latestSignal = payload.signal || null;
+    const s = payload.signal;
+    const candleStart = Date.parse(String(s.candleUtc || "").replace(" ","T") + "Z");
+    const candleClose = candleStart + 15 * 60 * 1000;
+    const ageMs = Date.now() - candleClose;
+    const fresh = Number.isFinite(candleClose) && ageMs >= -60000 && ageMs <= 45 * 60 * 1000;
+    latestSignal = {
+      ...s,
+      status: s.signal,
+      currentPrice: s.price,
+      entry: s.signal === "NONE" ? null : s.price,
+      signalId: s.signal === "NONE" ? null : "XAUUSD:" + s.candleUtc + ":" + s.signal,
+      signalValidUntil: Number.isFinite(candleClose) ? new Date(candleClose + 15 * 60 * 1000).toISOString() : null,
+      dataFresh: fresh
+    };
+    if (!fresh && latestSignal.status !== "NONE") {
+      latestSignal.status = "NONE";
+      latestSignal.reason = "Son tamamlanmış M15 mumu güncel değil; eski veriden AL/SAT gösterilmiyor.";
+    }
     notifyNewSignal(latestSignal);
     renderSignal(latestSignal);
     renderManualJournal();
-    const online = payload.quote && payload.quote.status === "ok";
-    updateStats(latestSignal, online);
-
+    updateStats(latestSignal, fresh);
     $("signalMeta").textContent =
-      "Son kontrol: " + (payload.generatedAt || "—") +
-      " · " + (payload.candleCount ?? "—") + " tamamlanmış H1 mum" +
-      " · " + (payload.completedH4Count ?? "—") + " tamamlanmış H4 mum";
-
-    if (online) {
-      setNotice("Son 1 dakikalık veri zaman damgası kontrol edildi", "Twelve Data quote yanıtındaki son 1 dakikalık mumun zaman damgası " + (payload.quote.ageSeconds ?? "—") + " saniye önce. Fiyat alanı mumun close değeridir; gerçek tick veya işlem yapılabilir bid/ask değildir. Spread, kayma ve komisyon doğrulanmamıştır.", "ok");
+      "Motor: " + payload.engine + " · Kaynak: " + payload.provider +
+      " · Son M15: " + (s.candleUtc || "—") + " UTC" +
+      " · Mum: " + (s.candleCount ?? "—") + " M15 / " + (s.h1CandleCount ?? "—") + " H1" +
+      " · Geçmiş: " + (payload.historyPersistence || "—");
+    if (fresh) {
+      setNotice("M15 + H1 verisi alındı", "Twelve Data'dan tamamlanmış mumlar işlendi. Fiyat son M15 kapanışıdır; canlı tick/bid/ask değildir.", "ok");
     } else {
-      setNotice("Fiyat güncelliği doğrulanamadı", "Zaman damgası eksik veya 180 saniyeden eski. Güvenlik gereği AL/SAT sinyali üretilmedi.", "bad");
+      setNotice("Veri güncelliği doğrulanamadı", "Son tamamlanmış M15 mumu 45 dakikadan eski. Güvenlik için AL/SAT gösterilmiyor.", "bad");
     }
   } catch (error) {
     updateStats(null, false);
     $("goldSignal").innerHTML = '<p class="signal-error">' + esc(error.message) + '</p>';
-    $("signalMeta").textContent = "Veri alınamadı";
+    $("signalMeta").textContent = "Gold Momentum verisi alınamadı.";
     setNotice("Veri sağlayıcı yanıt vermedi", error.message + " API kotası açılana kadar tekrar tekrar yenileme yapma.", "bad");
   } finally {
     button.disabled = false;
@@ -242,50 +239,23 @@ function loadFreeAnalysis() {
     output.textContent = "Önce XAUUSD teknik verisinin yüklenmesini bekle.";
     return;
   }
-
   const s = latestSignal;
-  const side = s.status || "WAIT";
-  const trend = value => value === "BUY" ? "Yukarı" : value === "SELL" ? "Aşağı" : "Belirsiz";
-  const reasonText = {
-    LIVE_QUOTE_UNAVAILABLE: "Canlı fiyat doğrulanamadı. Güvenilir fiyat olmadan sinyal üretilemez.",
-    INSUFFICIENT_H1_H4_DATA: "Tamamlanmış H1/H4 mum sayısı yetersiz.",
-    H1_H4_NOT_ALIGNED: "H1 ve H4 yönleri aynı değil. Zaman dilimleri uyuşmadığı için işlem açılmıyor.",
-    MACD_HISTOGRAM_NOT_CONFIRMED: "MACD histogramı seçilen yönü doğrulamıyor.",
-    ENTRY_TOO_FAR_FROM_PRICE: "Güncel fiyat, son tamamlanmış H1 kapanışından izin verilen %0,10 sınırından fazla uzaklaştı. Fiyat kovalanmadı; yeni H1 koşulu bekleniyor.",
-    ATR_UNAVAILABLE: "ATR verisi hesaplanamadı; zarar durdur ve hedef güvenilir biçimde belirlenemiyor."
-  };
-
-  const lines = [];
-  lines.push("ÜCRETSİZ KURAL TABANLI TEKNİK AÇIKLAMA");
-  lines.push("Karar: " + (side === "BUY" ? "AL" : side === "SELL" ? "SAT" : "İŞLEM YOK"));
-  lines.push("H1 trendi: " + trend(s.h1Trend) + " · H4 trendi: " + trend(s.h4Trend));
-  const shock = s.volatilityShock;
-  lines.push("Son H1 volatilite oranı: " +
-    (shock && shock.available ? shock.ratio + "x / önceki " + shock.baselinePeriod + " H1 ortalaması" : "hesaplanamadı") +
-    " · tanısal, işlem engeli değil.");
-
-  if (side === "BUY" || side === "SELL") {
-    lines.push("Trend uyumu: H1 ve H4 aynı yönde; motorun yön filtresi olumlu.");
-    if (Number.isFinite(Number(s.macdHistogram))) {
-      lines.push("MACD histogramı: " + s.macdHistogram + " · yön filtresi sinyal tarafını destekliyor.");
-    } else {
-      lines.push("MACD histogramı: veri yok.");
-    }
-    lines.push("ATR(14): " + (s.atr == null ? "veri yok" : s.atr) + " · stop mesafesi volatiliteye göre hesaplandı.");
-    lines.push("Risk/getiri: " + (s.riskReward || "hesaplanamadı") + " (spread/kayma/komisyon öncesi) · son tamamlanmış H1 kapanışına mesafe: " +
-      (s.entryDistancePercent == null ? "bilinmiyor" : s.entryDistancePercent + "%") + ".");
-    lines.push("Giriş: " + (s.entry ?? "—") + " · SL: " + (s.sl ?? "—") + " · TP: " + (s.tp ?? "—"));
-  } else {
-    lines.push("İşlem açılmama nedeni: " + (reasonText[s.reason] || s.reason || "Gerekli koşullar birlikte oluşmadı."));
-    if (s.entryDistancePercent != null) lines.push("Güncel fiyatın son tamamlanmış H1 kapanışına mesafesi: " + s.entryDistancePercent + "% (izin verilen üst sınır %0,10).");
-    if (s.macdHistogram != null) lines.push("MACD histogramı: " + s.macdHistogram + ".");
-  }
-
-  lines.push("Geçmiş kazanma oranı: " + (s.historicalWinProbability || "UNAVAILABLE") + " · doğrulanmamış oran üretilmez.");
-  lines.push("Bu açıklama sabit teknik kurallardan oluşturulur; yapay zekâ değildir, harici servise bağlanmaz ve ücretsizdir.");
-  lines.push("RESEARCH_ONLY_NOT_TRADE_READY · Emir göndermez ve işlem kararını değiştirmez.");
+  const lines = [
+    "GOLD MOMENTUM · KURAL TABANLI AÇIKLAMA",
+    "Karar: " + (s.status === "BUY" ? "AL" : s.status === "SELL" ? "SAT" : "İŞLEM YOK"),
+    "Zaman dilimi: M15 sinyal + H1 yön filtresi.",
+    "H1 trend: " + (s.h1Trend || "—") + ".",
+    "RSI 14: " + fmt(s.rsi) + " · ATR 14: " + fmt(s.atr) + " · ATR eşiği: " + fmt(s.volThreshold) + ".",
+    "AL puanı: " + fmt(s.bullishScore) + " · SAT puanı: " + fmt(s.bearishScore) + ".",
+    "EMA21 uzama: " + (s.ema21DistanceAtr == null ? "—" : s.ema21DistanceAtr + "x ATR") + ".",
+    "Gerekçe: " + (s.reason || "—"),
+    "SL: 1,8 ATR · TP: 1,6R · aynı yönde bekleme: 3 M15 mumu.",
+    "Geçmiş kazanma oranı: " + (s.historicalWinProbability || "UNAVAILABLE") + ".",
+    "Bu açıklama sinyal motorunun kararını değiştirmez ve yapay zekâ tahmini değildir."
+  ];
   output.textContent = lines.join("\n");
 }
+
 let lastBacktestRequestAt = 0;
 const MIN_BACKTEST_REQUEST_MS = 5 * 60 * 1000;
 function allowBacktestRequest(output) {
@@ -305,134 +275,36 @@ async function loadBacktest() {
   const output = $("backtestResults");
   if (!allowBacktestRequest(output)) return;
   button.disabled = true;
-  button.textContent = "Geri test çalışıyor…";
-  output.textContent = "Tarihsel altın mumları analiz ediliyor…";
+  button.textContent = "Geçmiş test çalışıyor…";
+  output.textContent = "Gemini dosyasındaki aynı M15 + H1 kuralları gerçek geçmiş mumlarda test ediliyor…";
   try {
-    const response = await fetchWithTimeout("/api/backtest", { cache: "no-store" }, 60000);
-    const payload = await response.json();
-    if (!response.ok || !payload.ok) {
-      throw new Error(payload.message || payload.error || "Geri test başarısız.");
-    }
-    const periods = Array.isArray(payload.results) ? payload.results : [];
-    if (!periods.length) throw new Error("API geçerli dönem sonucu döndürmedi.");
-    const rows = periods.map(period => {
-      const metrics = period && period.metrics && typeof period.metrics === "object"
-        ? period.metrics : null;
-      const label = esc(period && period.period || "Dönem bilinmiyor");
-      const slippage = esc(period && period.slippagePerSideUSD);
-      if (!metrics) {
-        const warmupMissing = period && period.periodStatus === "PERIOD_WARMUP_INCOMPLETE";
-        const detail = warmupMissing
-          ? '<span>H1 geçmişi: ' + esc(period.warmupAvailable && period.warmupAvailable.completedH1) + '/400</span>' +
-            '<span>H4 geçmişi: ' + esc(period.warmupAvailable && period.warmupAvailable.completedH4) + '/100</span>' +
-            '<span>Gösterge ısınma verisi yetersiz</span>'
-          : '<span>Veri sürekliliği veya dönem doğrulaması başarısız</span>' +
-            '<span>İzin verilen en uzun boşluk: ' + esc(period && period.maximumAllowedGapHours || 72) + ' saat</span>' +
-            '<span>' + esc(period && period.warning || "Eksik veri nedeniyle performans hesaplanmadı.") + '</span>';
-        return '<div class="backtest-row"><b>' + label + ' · Kayma/yan: ' + slippage + '</b>' +
-          '<span>Performans: HESAPLANMADI</span>' + detail + '</div>';
-      }
-      return '<div class="backtest-row"><b>' + label + ' · Kayma/yan: ' + slippage + '</b>' +
-        '<span>İşlem: ' + esc(metrics.tradeCount) + '</span>' +
-        '<span>WR: ' + (metrics.winRatePercent == null ? "—" : esc(metrics.winRatePercent) + "%") + '</span>' +
-        '<span>PF: ' + esc(metrics.profitFactor) + '</span>' +
-        '<span>Net: ' + esc(metrics.netProfitR) + 'R</span>' +
-        '<span>DD: ' + esc(metrics.maxDrawdownR) + 'R</span>' +
-        '<span>' + (metrics.insufficientSample ? "Örneklem yetersiz" : "30+ işlem") + '</span>' +
-        '<span>' + (period.periodComplete ? "Dönem tamamlandı" : "Dönem sürüyor · açık işlem sayılmadı") + '</span></div>';
-    });
+    const response = await fetchWithTimeout("/api/gold-momentum?format=backtest", {cache:"no-store"}, 60000);
+    const p = await response.json();
+    if (!response.ok || !p.ok) throw new Error(p.message || p.error || "Geçmiş test başarısız.");
+    const pct = x => x == null ? "—" : Number(x).toFixed(1) + "%";
+    const pf = p.profitFactor === "Infinity" ? "∞" : p.profitFactor == null ? "—" : Number(p.profitFactor).toFixed(2);
     output.innerHTML =
-      '<p>Motor: ' + esc(payload.engine) + ' · Mum: ' + esc(payload.candleCount) +
-      ' · Spread: ' + esc(payload.costModel && payload.costModel.spreadUSD) +
-      ' · Kayma: işlem başına yön bazında $0.10 / $0.20 senaryoları</p>' +
-      rows.join("") +
-      '<p class="risk-note">Tüm altı maliyet/dönem kombinasyonu gösterilir. OHLC simülasyonudur; canlı kazanma olasılığı değildir. Gerçek bid/ask, spread, komisyon ve kayma doğrulanmamıştır. Tamamlanmamış dönemde açık işlemler sonuçlara dahil edilmez.</p>';
+      '<div class="backtest-row"><b>7 günlük test · ' + esc(p.windowStart.slice(0,16).replace("T"," ")) + ' – ' + esc(p.windowEnd.slice(0,16).replace("T"," ")) + ' UTC</b>' +
+      '<span>Motor: ' + esc(p.engine) + ' · Veri: ' + esc(p.dataSource) + ' · Mum: ' + esc(p.bars.m15) + ' M15 / ' + esc(p.bars.h1) + ' H1</span>' +
+      '<span>Kapanan: ' + esc(p.closedTrades) + ' · Açık: ' + esc(p.openTrades) + ' · TP: ' + esc(p.wins) + ' · SL: ' + esc(p.losses) + '</span>' +
+      '<span>Kazanma oranı: ' + pct(p.winRate) + ' · Net sonuç: ' + esc(p.netR) + 'R · Profit factor: ' + pf + '</span>' +
+      '<span>Maksimum düşüş: ' + esc(p.maxDrawdownR) + 'R</span>' +
+      '<span>AL: ' + esc(p.buy.trades) + ' işlem / ' + pct(p.buy.winRate) + ' · SAT: ' + esc(p.sell.trades) + ' işlem / ' + pct(p.sell.winRate) + '</span>' +
+      '<span>Kurallar: SL 1,8 ATR · TP 1,6R · aynı mumda SL ve TP birlikteyse SL önce sayılır.</span>' +
+      '<span>Spread ve kayma dahil değildir. Az işlemli sonuçlar güvenilir kazanma olasılığı sayılmaz.</span></div>';
   } catch (error) {
-    output.textContent = "Geri test alınamadı: " + error.message;
+    output.textContent = "Geçmiş test alınamadı: " + error.message;
   } finally {
     button.disabled = false;
     button.textContent = "Tarihsel geri testi çalıştır";
   }
 }
+
 async function loadForwardTest() {
-  const button = $("forwardTestBtn");
   const output = $("forwardTestResults");
-  if (!allowBacktestRequest(output)) return;
-  button.disabled = true;
-  button.textContent = "İleri test kontrol ediliyor…";
-  output.textContent = "Sabit başlangıç tarihinden sonraki tamamlanmış H1 mumları analiz ediliyor…";
-  try {
-    const response = await fetchWithTimeout("/api/backtest?mode=forward", { cache: "no-store" }, 60000);
-    const payload = await response.json();
-    if (!response.ok || !payload.ok) {
-      const reasons = {
-        FORWARD_TEST_DATA_GAP: "İleri test döneminde 72 saati aşan veri boşluğu veya 72 saatten eski son mum var. Performans hesaplanmadı.",
-        FORWARD_TEST_WARMUP_INCOMPLETE: "İleri test başlangıcından önce gereken H1/H4 geçmişi artık mevcut değil. Güvenilir sonuç üretilemedi."
-      };
-      throw new Error(reasons[payload.error] || payload.message || payload.error || "İleri test başarısız.");
-    }
-    if (!Array.isArray(payload.results) || !payload.results.length) {
-      throw new Error("İleri test API'si geçerli sonuç döndürmedi.");
-    }
-    const archive = window.QuantForwardArchive
-      ? window.QuantForwardArchive.capture(payload, window.localStorage)
-      : { ok: false, error: "ARCHIVE_HELPER_UNAVAILABLE" };
-    const archiveHtml = archive.ok
-      ? '<div class="backtest-row"><b>Cihazda ileri gözlem arşivi</b>' +
-        '<span>İzleme başlangıcı: ' + esc(new Date(archive.trackingStartedAt).toLocaleString("tr-TR")) + '</span>' +
-        '<span>Yeni kaydedilen kapanmış kayıt: ' + esc(archive.added) + ' · Toplam kayıt: ' + esc(archive.recordCount) + '</span>' +
-        archive.summaries.map(x => '<span>Kayma/yan ' + esc(x.slippagePerSideUSD) + ' · İşlem: ' + esc(x.tradeCount) +
-          ' · Kazanç/kayıp: ' + esc(x.wins) + '/' + esc(x.losses) +
-          ' · PF: ' + esc(x.profitFactor) + ' · Net: ' + esc(x.netR) + 'R · DD: ' + esc(x.maxDrawdownR) + 'R · Ort: ' + esc(x.averageR) + 'R · ' +
-          (x.winRatePercent == null ? 'Örneklem yetersiz' : 'Gözlenen WR: ' + esc(x.winRatePercent) + '%') +
-          '</span>').join("") +
-        '<span>Değişen eski kayıt: ' + esc(archive.conflictCount) + ' · İlk kayıt korunur</span>' +
-        (archive.started ? '<span>İlk arşiv oluşturuldu. Bu andan önceki sinyaller arşive alınmadı.</span>' : '') +
-        '</div>'
-      : '<div class="backtest-row"><b>İleri gözlem arşivi kaydedilemedi</b><span>' + esc(archive.error) + '</span></div>';
-    const rows = payload.results.map(item => {
-      const m = item && item.closedTradeMetrics && typeof item.closedTradeMetrics === "object"
-        ? item.closedTradeMetrics : null;
-      if (!m) return '<div class="backtest-row"><b>Kayma/yan: ' + esc(item && item.slippagePerSideUSD) +
-        '</b><span>Performans: HESAPLANMADI</span></div>';
-      const open = item.openTrade
-        ? '<span>Açık pozisyon: ' + esc(item.openTrade.side) + ' · ' +
-          esc(item.openTrade.unrealizedR) + 'R (gerçekleşmiş sonuca dahil değil)</span>'
-        : '<span>Açık pozisyon yok</span>';
-      const closedDetails = Array.isArray(item.lastClosedTrades) && item.lastClosedTrades.length
-        ? '<div class="forward-trade-details"><b>Son kapanan işlemler</b>' +
-          item.lastClosedTrades.map(trade => {
-            const signalAt = new Date(trade.signalTime);
-            const exitAt = new Date(trade.exitTime);
-            return '<div class="journal-row"><b>' + esc(trade.side) + ' · ' + esc(trade.netR) + 'R</b>' +
-              '<span>Sinyal: ' + (Number.isFinite(signalAt.getTime()) ? esc(signalAt.toLocaleString("tr-TR")) : "—") + '</span>' +
-              '<span>Giriş: ' + esc(trade.entry) + ' · SL: ' + esc(trade.stopLoss) + ' · TP: ' + esc(trade.takeProfit) + '</span>' +
-              '<span>Çıkış: ' + esc(trade.exit) + ' · ' + (Number.isFinite(exitAt.getTime()) ? esc(exitAt.toLocaleString("tr-TR")) : "—") + '</span>' +
-              '<span>Çıkış nedeni: ' + esc(trade.exitReason) + '</span></div>';
-          }).join("") + '</div>'
-        : '<span>Henüz kapanmış işlem detayı yok.</span>';
-      return '<div class="backtest-row"><b>İleri test · Kayma/yan: ' + esc(item.slippagePerSideUSD) + '</b>' +
-        '<span>Kapanan işlem: ' + esc(m.tradeCount) + '</span>' +
-        '<span>WR: ' + (m.winRatePercent == null ? "—" : esc(m.winRatePercent) + "%") + '</span>' +
-        '<span>PF: ' + esc(m.profitFactor) + '</span>' +
-        '<span>Net: ' + esc(m.netProfitR) + 'R</span>' +
-        '<span>DD: ' + esc(m.maxDrawdownR) + 'R</span>' + open +
-        '<span>İşlem bütünlüğü: ' + (item.integrity && item.integrity.valid ? 'DOĞRULANDI · ' + esc(item.integrity.uniqueSignalCount) + ' benzersiz sinyal' : 'DOĞRULANMADI') + '</span>' +
-        '<span>' + (item.status === "FORWARD_SAMPLE_30_REACHED" ? "30 kapanmış işlem eşiği görüldü; doğrulama sürüyor" : "30 kapanmış işlem için veri toplanıyor") + '</span>' + closedDetails + '</div>';
-    });
-    output.innerHTML =
-      '<p>Motor: ' + esc(payload.engine) + ' · Sabit başlangıç: ' + esc(payload.startTime) +
-      ' · İleri dönem H1 mum: ' + esc(payload.forwardCandleCount) + '</p>' +
-      rows.join("") +
-      archiveHtml +
-      '<p class="risk-note">Sabit başlangıçlı simülasyon her istekte yeniden hesaplanır. Ayrı cihaz-içi arşiv yalnızca ilk izleme başlangıcından sonra oluşan ve kapanan sinyalleri ilk gözlem değeriyle saklar; eski geçmiş işlemleri içeri almaz. Arşiv bu tarayıcıda kalır, sunucuya aktarılmaz ve tarayıcı verileri silinirse kaybolabilir. 30 işlem asgari örneklem eşiğidir; canlı kazanma olasılığı değildir. Gerçek XM spread, komisyon ve kayma doğrulanmamıştır.</p>';
-  } catch (error) {
-    output.textContent = "İleri test alınamadı: " + error.message;
-  } finally {
-    button.disabled = false;
-    button.textContent = "Sabit başlangıçlı ileri testi kontrol et";
-  }
+  if (output) output.textContent = "Eski H1 + H4 ileri test motoru bu sürümde devre dışı. Yanlış strateji verisi göstermemek için yalnızca M15 + H1 Gold Momentum geri testi kullanılıyor.";
 }
+
 const JOURNAL_STORAGE_KEY = "quantProManualJournalV1";
 let journalState = { trades: [], activeTradeId: "" };
 try {
