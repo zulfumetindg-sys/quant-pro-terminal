@@ -3,7 +3,6 @@ name: QUANT PRO Gold Momentum push dispatcher
 on:
   schedule:
     - cron: "17 * * * *"
-    - cron: "02 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -40,14 +39,3 @@ jobs:
             --header "x-vercel-trusted-oidc-idp-token: ${OIDC_TOKEN}" \
             --header "Accept: application/json" \
             https://quant-pro-terminal-git-gold-momentum-v2-zlfmtn.vercel.app/api/push-dispatch
-      - name: Run one-week Gold Momentum backtest (one-off verification slot)
-        if: github.event.schedule == '02 * * * *'
-        env:
-          OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
-        run: |
-          set -euo pipefail
-          curl --fail-with-body --silent --show-error \
-            --header "Authorization: Bearer ${OIDC_TOKEN}" \
-            --header "x-vercel-trusted-oidc-idp-token: ${OIDC_TOKEN}" \
-            --header "Accept: application/json" \
-            "https://quant-pro-terminal-git-gold-momentum-v2-zlfmtn.vercel.app/api/gold-momentum?format=backtest"
