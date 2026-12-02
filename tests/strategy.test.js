@@ -310,10 +310,11 @@ test("live signal entry and risk levels are based on the latest 1-minute candle 
   const signal = live.createSignal(data, h4, quote);
 
   assert.equal(signal.status, "BUY");
-  assert.equal(signal.entryReference, "INDEPENDENT_PROVIDER_LAST_1MIN_CANDLE_CLOSE");
-  assert.equal(signal.entry, quote);
-  assert.ok(signal.sl < quote);
-  assert.ok(signal.tp > quote);
+  assert.equal(signal.entryReference, "LAST_COMPLETED_H1_CLOSE");
+  assert.equal(signal.entry, data[data.length - 1].close);
+  assert.equal(signal.quotePrice, quote);
+  assert.ok(signal.sl < signal.entry);
+  assert.ok(signal.tp > signal.entry);
   assert.equal(signal.riskReward, "1:2.0");
   assert.equal(signal.riskRewardBasis, "TECHNICAL_PRICE_LEVELS_ONLY");
   assert.equal(signal.historicalWinProbability, "UNAVAILABLE");
@@ -369,6 +370,10 @@ test("live signal identity is stable for one completed H1 setup and changes on t
 
   assert.equal(first.status, "BUY");
   assert.equal(repeated.signalId, first.signalId);
+  assert.equal(repeated.entry, first.entry);
+  assert.equal(repeated.sl, first.sl);
+  assert.equal(repeated.tp, first.tp);
+  assert.equal(repeated.quotePrice, data[data.length - 1].close + 0.05);
   assert.equal(first.signalCandleClosedAt, new Date(data[data.length - 1].time + 3600000).toISOString());
   assert.equal(first.signalValidUntil, new Date(data[data.length - 1].time + 2 * 3600000).toISOString());
 
@@ -409,7 +414,8 @@ test("live signal and historical engine agree on identical completed H1/H4 data 
     historicalSignal ? historicalSignal.side : "WAIT"
   );
   if (historicalSignal) {
-    assert.equal(liveSignal.entry, quote);
+    assert.equal(liveSignal.entry, liveHistory[liveHistory.length - 1].close);
+    assert.equal(liveSignal.quotePrice, quote);
     assert.equal(liveSignal.riskReward, "1:2.0");
     assert.ok(Math.abs(liveSignal.atr - historicalSignal.atr) < 1e-9);
   } else {
