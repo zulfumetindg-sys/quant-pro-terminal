@@ -479,7 +479,6 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles) {
   // Freeze the planned entry to the completed H1 close. The live 1-minute
   // quote is only an execution-distance gate; refreshing within the same H1
   // setup must never move entry, SL or targets.
-  const entry = h1.price;
   const entryFields = {
     entry,
     entryReference: "LAST_COMPLETED_H1_CLOSE",
