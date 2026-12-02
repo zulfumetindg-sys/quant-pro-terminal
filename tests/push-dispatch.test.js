@@ -20,7 +20,7 @@ test("push dispatcher reads the Gold Momentum engine in-process", async () => {
   assert.equal(result.signal.entry, 3648.5);
   assert.equal(result.signal.sl, 3636);
   assert.equal(result.signal.tp, 3668.5);
-  assert.equal(result.signal.signalId, "XAUUSD:BUY:2026-12-02T13:30:00.000Z");
+  assert.equal(result.signal.signalId, "XAUUSD:BUY:" + Date.parse("2026-12-02T13:30:00.000Z"));
 });
 
 test("non-signal Gold Momentum result becomes WAIT", async () => {
