@@ -59,7 +59,7 @@ test("Gold Momentum analizi M15 + H1 alanlarını döndürür", () => {
   assert.equal(result.symbol, e.C.symbol);
   assert.ok(Number.isFinite(result.price));
   assert.ok(Number.isFinite(result.atr));
-  assert.equal(result.historicalWinProbability, "UNAVAILABLE — geçmiş test yapılmadı");
+  assert.equal(result.historicalWinProbability, "UNAVAILABLE — yeterli bağımsız örneklem yok");
 });
 
 test("sinyal çıktısı bakiye, döviz, lot veya risk alanları içermez", () => {
