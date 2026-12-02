@@ -1842,12 +1842,11 @@ test("published signal panel shows only H1/H4 as decision confirmations and labe
   assert.doesNotMatch(app, /D1_DIRECTION_NOT_CONFIRMED|EMA yön teyidi · D1:/);
 });
 
-test("HTML and service-worker asset versions are cache-busted together", () => {
+test("HTML entry points route to the standalone XAUUSD terminal and service-worker assets stay versioned", () => {
   for (const file of ["index.html", "public/index.html"]) {
     const html = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
-    assert.match(html, /v=0\.8\.39/);
-    assert.match(html, /QUANT PRO · v0\.8\.39/);
-    assert.match(html, /app\.js\?v=0\.8\.39/);
+    assert.match(html, /location\.replace\("\/gold-edge\.html"\)/);
+    assert.match(html, /href="\/gold-edge\.html"/);
   }
   for (const file of ["sw.js", "public/sw.js"]) {
     const worker = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
@@ -1926,15 +1925,19 @@ test("refresh guard is described as local protection and old signals expire when
   assert.match(app, /if \(refreshTimer\) \{\s*clearTimeout\(refreshTimer\);\s*refreshTimer = null;/);
 });
 
-test("root and published entry points and service workers remain synchronized", () => {
+test("root and published entry points route to the standalone XAUUSD signal page", () => {
   const rootHtml = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   const publicHtml = fs.readFileSync(path.join(__dirname, "..", "public", "index.html"), "utf8");
   const rootSw = fs.readFileSync(path.join(__dirname, "..", "sw.js"), "utf8");
   const publicSw = fs.readFileSync(path.join(__dirname, "..", "public", "sw.js"), "utf8");
+  const goldPage = fs.readFileSync(path.join(__dirname, "..", "public", "gold-edge.html"), "utf8");
   assert.equal(rootHtml, publicHtml);
   assert.equal(rootSw, publicSw);
-  assert.match(publicHtml, /v0\.8\.39/);
-  assert.match(publicHtml, /MOBILE ALERTS/);
-  assert.match(publicHtml, /Tekrarlı veri isteklerini sınırlamak için bu cihazda yenilemeler/);
+  assert.match(rootHtml, /gold-edge\.html/);
+  for (const field of ['id="decision"', 'id="entry"', 'id="sl"', 'id="tp1"', 'id="tp2"', 'id="rr"', 'id="distance"', 'id="expiry"', 'id="price"', 'id="time"']) {
+    assert.ok(goldPage.includes(field), "standalone page missing " + field);
+  }
+  assert.match(goldPage, /fetch\("\/api\/gold-edge"/);
+  assert.match(goldPage, /Geçmiş başarı olasılığı doğrulanana kadar yüzde gösterilmez/);
   assert.match(publicSw, /quant-pro-v0-8-39/);
 });
