@@ -76,3 +76,13 @@ Durum: **Preview yayını hazır; sinyal motoru araştırma amaçlıdır, kârl�
 ## Sonraki güvenilir doğrulama
 
 Twelve Data akışının gerçek cevap verdiğini canlı endpoint üzerinden kontrol etmek; ardından XM'e bağlanmadan, aynı bağımsız veri sağlayıcısıyla birkaç hafta ileri-test günlüğü tutmak. XM komisyonu, swap ve gerçek emir gerçekleşme eşitliği kanıtlanmadıkça bu sonuçlar XM kârlılık garantisi değildir.
+
+
+## 2026-12-02 follow-up: stable H1-anchored signal levels
+
+- Live planned entry is now anchored to the last completed H1 candle close. The provider's latest 1-minute close is retained separately as `quotePrice` and is used only for the maximum entry-distance gate.
+- SL and TP are calculated from the fixed H1-anchored entry, so refreshing the same completed-H1 setup no longer moves the displayed entry, stop, or target levels.
+- Signal identity remains tied to the completed H1 setup; a new H1 close creates a new signal identity.
+- Validation on commit `bca3eb41a5b2cc6b7eb042cf013512118934a8b2`: 169 tests passed, 0 failed. Vercel Preview deployment is READY at https://quant-pro-terminal-git-research-standalone-gold-app-zlfmtn.vercel.app/gold-edge.html. This is a Preview deployment, not a Production promotion.
+- This entry anchoring change does not establish a profitable strategy. The exact live entry model has no validated historical win probability. Candidate research remains research-only: no tested strategy passed the predeclared positive-expectancy evidence gate; do not present any candidate as trade-ready.
+- Persistent single-active-trade journaling and automated OHLC outcome reconciliation are not included in this follow-up and remain separate work.
