@@ -1,4 +1,4 @@
-name: QUANT PRO Preview push dispatcher
+name: QUANT PRO Gold Momentum push dispatcher
 
 on:
   schedule:
@@ -10,7 +10,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: quant-pro-preview-push-dispatch
+  group: quant-pro-gold-momentum-push-dispatch
   cancel-in-progress: false
 
 jobs:
@@ -38,4 +38,4 @@ jobs:
             --header "Authorization: Bearer ${OIDC_TOKEN}" \
             --header "x-vercel-trusted-oidc-idp-token: ${OIDC_TOKEN}" \
             --header "Accept: application/json" \
-            https://quant-pro-terminal-git-preview-push-alerts-zlfmtn.vercel.app/api/push-dispatch
+            https://quant-pro-terminal-git-gold-momentum-v2-zlfmtn.vercel.app/api/push-dispatch
