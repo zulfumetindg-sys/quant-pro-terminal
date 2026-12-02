@@ -32,12 +32,34 @@ test("giriş mumu kendi işlemini kapatamaz", () => {
   assert.equal(out[0].status, "OPEN");
 });
 
-test("açık işlem kilidi ve üç mumluk bekleme çalışır", () => {
+test("aynı yöndeki açık işlem ve üç mum beklemesi çalışır; ters yön serbesttir", () => {
   const open = [{ side: "SELL", status: "OPEN", candleUtc: "2026-12-02 10:00:00" }];
   assert.equal(e.hasOpen(open), true);
+  assert.equal(e.cooling(open, "SELL", "2026-12-02 10:15:00"), true);
+  assert.equal(e.cooling(open, "BUY", "2026-12-02 10:15:00"), false);
   const closed = [{ side: "BUY", status: "TP", candleUtc: "2026-12-02 10:00:00" }];
   assert.equal(e.cooling(closed, "BUY", "2026-12-02 10:30:00"), true);
   assert.equal(e.cooling(closed, "BUY", "2026-12-02 10:45:00"), false);
+});
+
+test("Gold Momentum analizi M15 + H1 alanlarını döndürür", () => {
+  const make = (step, interval, count) => {
+    const start = Date.parse("2026-12-01T00:00:00Z");
+    return Array.from({ length: count }, (_, i) => {
+      const open = 3600 + i * step;
+      const close = open + step;
+      return {
+        datetime: new Date(start + i * interval * 60000).toISOString().replace("T", " ").slice(0, 19),
+        open, high: Math.max(open, close) + 2, low: Math.min(open, close) - 2, close
+      };
+    });
+  };
+  const result = e.analyse(make(0.15, 15, 80), make(0.5, 60, 80), []);
+  assert.equal(result.timeframe, "M15 + H1");
+  assert.equal(result.symbol, e.C.symbol);
+  assert.ok(Number.isFinite(result.price));
+  assert.ok(Number.isFinite(result.atr));
+  assert.equal(result.historicalWinProbability, "UNAVAILABLE — geçmiş test yapılmadı");
 });
 
 test("sinyal çıktısı bakiye, döviz, lot veya risk alanları içermez", () => {
