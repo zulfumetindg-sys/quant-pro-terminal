@@ -350,8 +350,8 @@ function recordManualOpen() {
   }
   const geometry = side === "BUY" ? stopLoss < fillPrice && takeProfit > fillPrice : stopLoss > fillPrice && takeProfit < fillPrice;
   const rr = Math.abs(takeProfit - fillPrice) / Math.abs(fillPrice - stopLoss);
-  if (!geometry || !Number.isFinite(rr) || rr < 1.8) {
-    $("journalStatus").textContent = "Fiyat yönü hatalı veya brüt R:R 1:1,8 altında. Kayıt yapılmadı.";
+  if (!geometry || !Number.isFinite(rr) || rr < 1.6) {
+    $("journalStatus").textContent = "Fiyat yönü hatalı veya brüt R:R 1:1,6 altında. Kayıt yapılmadı.";
     $("journalStatus").className = "journal-status bad"; return;
   }
   const trade = {
