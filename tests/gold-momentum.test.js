@@ -53,3 +53,15 @@ test("sinyal çıktısı bakiye, döviz, lot veya risk alanları içermez", () =
     assert.equal(e.C.rr, 1.6);
   }
 });
+
+test("ara mumlarda gerçekleşen TP/SL kapanışını kaçırmaz", () => {
+  const trade = { side: "BUY", status: "OPEN", candleUtc: "2026-12-02 10:00:00", sl: 99, tp: 101 };
+  const bars = [
+    { datetime: "2026-12-02 10:15:00", low: 99.5, high: 100.5 },
+    { datetime: "2026-12-02 10:30:00", low: 100, high: 101.2 },
+    { datetime: "2026-12-02 10:45:00", low: 98, high: 102 }
+  ];
+  const out = e.update([trade], bars);
+  assert.equal(out[0].status, "TP");
+  assert.equal(out[0].closedAt, "2026-12-02 10:30:00");
+});
