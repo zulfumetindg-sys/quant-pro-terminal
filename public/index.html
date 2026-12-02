@@ -27,7 +27,7 @@
       <div>
         <div class="eyebrow">ALTIN · XAUUSD</div>
         <h1>Altın işlem paneli</h1>
-        <p>Tek piyasa · H1 / tamamlanmış H4 analiz · Sadece AL / SAT koşulları</p>
+        <p>Tek piyasa · M15 sinyal + H1 ana yön filtresi · Sadece AL / SAT koşulları</p>
       </div>
       <div class="intro-actions">
         <button class="refresh-btn" id="refreshBtn"><span>↻</span> Altın verisini yenile</button>
@@ -61,9 +61,9 @@
     <section class="signal-panel" id="gold-panel">
       <div class="section-head compact">
         <div><div class="eyebrow">XAUUSD · SIGNAL ENGINE</div><h2>Altın sinyal analizi</h2></div>
-        <span class="pill blue">H1 + H4</span>
+        <span class="pill blue">M15 + H1</span>
       </div>
-      <div id="goldSignal" class="signal-content"><p class="signal-muted">Tamamlanmış H1 ve H4 verileri yükleniyor…</p></div>
+      <div id="goldSignal" class="signal-content"><p class="signal-muted">Tamamlanmış M15 ve H1 verileri yükleniyor…</p></div>
       <p id="signalMeta" class="signal-muted">Twelve Data bağlantısı bekleniyor.</p>
       <div class="backtest-tools">
         <button class="connect-btn" id="aiAnalyzeBtn">Ücretsiz teknik açıklamayı göster</button>
@@ -74,8 +74,8 @@
         <div id="backtestResults" class="backtest-results">Geri test isteğe bağlıdır. Çalıştırılması ek API kotası tüketebilir.</div>
       </div>
       <div class="backtest-tools">
-        <button class="connect-btn" id="forwardTestBtn">Sabit başlangıçlı ileri testi kontrol et</button>
-        <div id="forwardTestResults" class="backtest-results">Sabit başlangıç tarihinden sonraki mumlar burada kontrol edilir. Bu işlem ek Twelve Data API kotası tüketir; yalnızca gerektiğinde çalıştır.</div>
+        <button class="connect-btn" id="forwardTestBtn" disabled>H1+H4 ileri testi devre dışı</button>
+        <div id="forwardTestResults" class="backtest-results">Bu eski H1+H4 testi devre dışı. Yanlış strateji sonuçları gösterilmez.</div>
         <div class="journal-tools">
           <button class="connect-btn" id="forwardArchiveExportBtn">İleri test yedeğini indir</button>
           <label class="connect-btn" for="forwardArchiveImportFile">İleri test yedeğini geri yükle</label>
@@ -87,16 +87,20 @@
 
     <section class="risk-panel" id="risk-panel">
       <div class="section-head compact">
-        <div><div class="eyebrow">RISK MANAGEMENT</div><h2>Altın risk ayarları</h2></div>
-        <span class="pill blue">ARAŞTIRMA</span>
+        <div><div class="eyebrow">STRATEGY SETTINGS</div><h2>Gold Momentum kuralları</h2></div>
+        <span class="pill blue">GEMINI KODU</span>
       </div>
       <div class="risk-grid">
-        <div><span>Örnek hesap</span><strong>1.000 USD</strong></div>
-        <div><span>İşlem başı azami risk</span><strong>%0,5</strong></div>
-        <div><span>Minimum R:R</span><strong>1 : 1,8</strong></div>
-        <div><span>Zaman dilimi</span><strong>H1 + H4</strong></div>
+        <div><span>Sinyal zaman dilimi</span><strong>M15</strong></div>
+        <div><span>Ana yön filtresi</span><strong>H1</strong></div>
+        <div><span>Stop loss</span><strong>1,8 ATR</strong></div>
+        <div><span>Take profit</span><strong>1,6R</strong></div>
+        <div><span>EMA / RSI / MACD</span><strong>9/21 · 14 · 12/26/9</strong></div>
+        <div><span>Aynı yön bekleme</span><strong>3 M15 mumu</strong></div>
+        <div><span>Maks. EMA21 uzama</span><strong>1,6 ATR</strong></div>
+        <div><span>Otomatik emir</span><strong>KAPALI</strong></div>
       </div>
-      <p class="risk-note">Başlangıç risk ayarlarıdır; emir gönderilmez. Lot hesabı ve gerçek piyasa maliyetleri doğrulanmamıştır; %0,5 yalnızca araştırma amaçlı risk referansıdır.</p>
+      <p class="risk-note">Bu panel gönderdiğin Gemini kodundaki strateji parametrelerini gösterir. Son M15 kapanışı referans alınır; gerçek zamanlı bid/ask, XM spread ve kayma doğrulanmadan emir/lot önerisi verilmez.</p>
     </section>
 
     <section class="journal-panel" id="manual-journal">
@@ -117,7 +121,7 @@
           <label for="journalTakeProfit">Take profit</label>
           <input id="journalTakeProfit" inputmode="decimal" type="number" min="0" step="0.01" placeholder="Örn. 2670.50">
           <button class="connect-btn" id="journalOpenBtn">Açılışı kaydet</button>
-          <p>Tek seferde bir açık işlem tutulur. Kayıt için brüt R:R en az 1:1,8 olmalıdır.</p>
+          <p>Tek seferde bir açık işlem tutulur. Kayıt için brüt R:R en az 1:1,6 olmalıdır.</p>
         </div>
         <div class="journal-card">
           <h3>Manuel kapanış</h3>
@@ -137,11 +141,11 @@
       <div id="journalHistory" class="journal-records"></div>
     </section>
 
-    <footer><span>QUANT PRO · v0.8.22 · XAUUSD ONLY</span><span>Yalnızca analiz · Otomatik emir yok · Trade-ready değil</span></footer>
+    <footer><span>QUANT PRO · v0.8.23 · XAUUSD ONLY</span><span>Yalnızca analiz · Otomatik emir yok · Trade-ready değil</span></footer>
   </main>
 
   <script src="forward-archive.js?v=0.8.21"></script>
   <script src="signal-notification-policy.js?v=0.8.21"></script>
-  <script src="app.js?v=0.8.21"></script>
+  <script src="app.js?v=0.8.23"></script>
 </body>
 </html>
