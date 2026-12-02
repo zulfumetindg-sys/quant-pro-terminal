@@ -3,26 +3,36 @@ const { backgroundPushConfigured, encodePushBody } = require("../lib/push-utils"
 const { validateSignalIdentity } = require("../public/signal-notification-policy");
 const { verifyGithubOidcRequest } = require("../lib/push-auth");
 
-async function readSignalEnginePayload(signalEngineHandler = require("./signal-engine")) {
+async function readSignalEnginePayload(goldMomentumHandler = require("./gold-momentum")) {
   let statusCode = 200;
   let payload = null;
   const response = {
     setHeader() {},
-    status(code) {
-      statusCode = code;
-      return this;
-    },
-    json(value) {
-      payload = value;
-      return this;
-    }
+    status(code) { statusCode = code; return this; },
+    json(value) { payload = value; return this; },
+    send(value) { payload = value; return this; }
   };
-
-  await signalEngineHandler({ method: "GET" }, response);
+  await goldMomentumHandler({ method: "GET", query: { format: "json" } }, response);
   if (statusCode !== 200 || !payload || !payload.ok || !payload.signal) {
-    throw new Error("SIGNAL_SOURCE_UNAVAILABLE");
+    throw new Error("GOLD_MOMENTUM_SOURCE_UNAVAILABLE");
   }
-  return payload;
+  const s = payload.signal;
+  if (s.signal !== "BUY" && s.signal !== "SELL") {
+    return { signal: { status: "WAIT" } };
+  }
+  const candleOpenMs = Date.parse(String(s.candleUtc).replace(" ", "T") + "Z");
+  if (!Number.isFinite(candleOpenMs)) throw new Error("GOLD_SIGNAL_TIME_INVALID");
+  const candleCloseMs = candleOpenMs + 15 * 60 * 1000;
+  return { signal: {
+    status: s.signal,
+    signalId: "XAUUSD:" + s.signal + ":" + candleCloseMs,
+    signalCandleClosedAt: new Date(candleCloseMs).toISOString(),
+    signalValidUntil: new Date(candleCloseMs + 60 * 60 * 1000).toISOString(),
+    entry: s.price,
+    sl: s.sl,
+    tp: s.tp,
+    timeframe: "M15 + H1"
+  } };
 }
 
 async function redis(command) {
