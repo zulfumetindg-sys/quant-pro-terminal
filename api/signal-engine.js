@@ -476,9 +476,14 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles) {
   const distance =
     Math.abs(currentPrice - entry) / Math.abs(entry) * 100;
 
+  // Freeze the planned entry to the completed H1 close. The live 1-minute
+  // quote is only an execution-distance gate; refreshing within the same H1
+  // setup must never move entry, SL or targets.
+  const entry = h1.price;
   const entryFields = {
-    entry: currentPrice,
-    entryReference: "INDEPENDENT_PROVIDER_LAST_1MIN_CANDLE_CLOSE",
+    entry,
+    entryReference: "LAST_COMPLETED_H1_CLOSE",
+    quotePrice: currentPrice,
     signalReference: "LAST_COMPLETED_H1_CLOSE",
     entryDistancePercent: Number(distance.toFixed(4))
   };
@@ -544,18 +549,18 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles) {
   const side = h1.trend;
   const risk = Math.max(
     atr * STOP_ATR,
-    Math.abs(currentPrice) * 0.001
+    Math.abs(entry) * 0.001
   );
 
   const reward = risk * TARGET_R;
 
   const sl = side === "BUY"
-    ? currentPrice - risk
-    : currentPrice + risk;
+    ? entry - risk
+    : entry + risk;
 
   const tp = side === "BUY"
-    ? currentPrice + reward
-    : currentPrice - reward;
+    ? entry + reward
+    : entry - reward;
 
   const signalCandleTime = candles[candles.length - 1].time + 3600000;
   const signalCandleClosedAt = new Date(signalCandleTime).toISOString();
@@ -581,7 +586,7 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles) {
     riskReward: `1:${TARGET_R.toFixed(1)}`,
     riskRewardBasis: "TECHNICAL_PRICE_LEVELS_ONLY",
     entryModelWarning:
-      "Giriş seviyesi bağımsız piyasa veri sağlayıcısının son 1 dakikalık mum kapanışından alınır. Bu değer teknik referanstır; anlık tick fiyatı garantisi değildir. Giriş mesafesi son tamamlanmış H1 kapanışına göre hesaplanır."
+      "Planlanan giriş son tamamlanmış H1 mumunun kapanışına sabitlenir. Güncel 1 dakikalık veri yalnızca girişe uzaklık filtresi için kullanılır; aynı H1 sinyali yenilendiğinde giriş, SL ve TP değişmez. Gerçek emir dolum fiyatı garanti edilmez."
   };
 }
 
