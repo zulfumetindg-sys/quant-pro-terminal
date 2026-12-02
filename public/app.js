@@ -21,7 +21,7 @@ function updateStats(signal, dataOnline) {
   $("activeCount").textContent = active ? "1" : "0";
   $("activeDetail").textContent = active ? "Altın için sinyal var" : "Şu an AL / SAT sinyali yok";
   $("dataStatus").textContent = dataOnline ? "DOĞRULANDI" : "DOĞRULANMADI";
-  $("dataDetail").textContent = dataOnline ? "Son 1 dakikalık mum zaman damgası kontrol edildi" : "Fiyat verisinin güncelliği doğrulanamadı";
+  $("dataDetail").textContent = dataOnline ? "Son tamamlanmış M15 mumu güncel" : "M15 verisinin güncelliği doğrulanamadı";
 }
 
 function renderSignal(signal) {
@@ -200,8 +200,9 @@ async function loadSignal(force = false) {
       status: s.signal,
       currentPrice: s.price,
       entry: s.signal === "NONE" ? null : s.price,
-      signalId: s.signal === "NONE" ? null : "XAUUSD:" + s.candleUtc + ":" + s.signal,
-      signalValidUntil: Number.isFinite(candleClose) ? new Date(candleClose + 15 * 60 * 1000).toISOString() : null,
+      signalId: s.signal === "NONE" || !Number.isFinite(candleClose) ? null : "XAUUSD:" + s.signal + ":" + candleClose,
+      signalCandleClosedAt: Number.isFinite(candleClose) ? new Date(candleClose).toISOString() : null,
+      signalValidUntil: Number.isFinite(candleClose) ? new Date(candleClose + 60 * 60 * 1000).toISOString() : null,
       dataFresh: fresh
     };
     if (!fresh && latestSignal.status !== "NONE") {
