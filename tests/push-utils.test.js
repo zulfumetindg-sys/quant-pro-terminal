@@ -64,6 +64,6 @@ test("push payload contains signal identity and no order action", () => {
   assert.equal(payload.title, "QUANT PRO · XAUUSD AL");
   assert.equal(payload.tag, "quant-pro-XAUUSD:BUY:1795791600000");
   assert.equal(payload.renotify, false);
-  assert.equal(payload.data.url, "/");
+  assert.equal(payload.data.url, "/api/gold-momentum");
   assert.equal("order" in payload, false);
 });
