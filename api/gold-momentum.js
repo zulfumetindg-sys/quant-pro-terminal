@@ -125,7 +125,7 @@ module.exports=async function(req,res){
       return res.status(200).json({ok:true,provider:"OKX",result:await runBacktest(key)});
     }
     const results=await Promise.all(Object.keys(MARKETS).map(async key=>{try{return await scanOne(key);}catch(e){return{key,name:MARKETS[key].name,instId:MARKETS[key].instId,error:e.message};}}));
-    const ok=results.filter(x=>!x.error).length, fresh=results.filter(x=>!x.error&&x.quoteFresh&&x.candleFresh).length;
+    const ok=results.filter(x=>!x.error).length, fresh=results.filter(x=>!x.error&&x.quoteFresh&&x.candleFresh&&(x.key!=="XAG"||x.priceMatch)).length;
     return res.status(ok?200:502).json({ok:ok>0,provider:"OKX",updatedAt:new Date().toISOString(),refreshSeconds:23,freshMarkets:fresh,markets:results});
   }catch(e){return res.status(502).json({ok:false,error:e.message||"AURUM_UNAVAILABLE"});}
 };
