@@ -134,7 +134,7 @@ async function enableSignalNotifications() {
       if (!saved.ok || !result.ok) throw new Error(result.error || "PUSH_SUBSCRIPTION_SAVE_FAILED");
       backgroundPushEnabled = true;
       $("signalNotificationBtn").textContent = "Arka plan bildirimleri açık";
-      setSignalNotificationStatus("Arka plan bildirimi etkin. Yeni ve doğrulanmış XAUUSD AL/SAT sinyali, uygulama kapalıyken de gönderilebilir. Bildirim geldiğinde fiyatı yeniden doğrula.");
+      setSignalNotificationStatus("Arka plan Web Push aboneliği kaydedildi. Sunucu yeni ve geçerli sinyalleri yaklaşık 5 dakikada bir kontrol eder; teslimat garantili değildir. Bildirim geldiğinde fiyatı yeniden doğrula.");
       return;
     }
 
