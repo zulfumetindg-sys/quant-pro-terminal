@@ -32,7 +32,8 @@ function signalFor(m15,h1){
 }
 async function request(path,params){
   const u=new URL(BASE+path);for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));
-  const r=await fetch(u,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(12000)});
+  u.searchParams.set("_ts",String(Date.now()));
+  const r=await fetch(u,{cache:"no-store",headers:{Accept:"application/json","Cache-Control":"no-cache"},signal:AbortSignal.timeout(12000)});
   if(!r.ok)throw new Error("OKX HTTP "+r.status);
   const j=await r.json();if(j.code!=="0"||!Array.isArray(j.data))throw new Error(j.msg||"OKX veri yanıtı geçersiz");
   return j.data;
@@ -56,8 +57,10 @@ async function scanOne(key){
     request("/api/v5/market/ticker",{instId:m.instId})
   ]);
   if(!ticker.length)throw new Error("OKX fiyatı yok");
-  const s=signalFor(m15,h1),t=ticker[0];
-  return {key,name:m.name,instId:m.instId,source:m.source,last:round(Number(t.last)),change24h:t.open24h&&Number(t.open24h)?round((Number(t.last)/Number(t.open24h)-1)*100,2):null,updatedAt:Number(t.ts),m15Bars:m15.length,h1Bars:h1.length,signal:s};
+  const s=signalFor(m15,h1),t=ticker[0],quoteTs=Number(t.ts),quoteAgeSec=Math.max(0,Math.floor((now()-quoteTs)/1000));
+  const candleAgeSec=s.candleAgeSec,quoteFresh=Number.isFinite(quoteTs)&&quoteAgeSec<=180,candleFresh=candleAgeSec<=1800;
+  if(!quoteFresh||!candleFresh){s.signal="NONE";s.label="BEKLE";s.entry=null;s.sl=null;s.tp=null;s.rr=null;s.reason=!quoteFresh?"OKX fiyat zamanı eski ("+quoteAgeSec+" sn). Yeni veri bekleniyor.":"Son tamamlanmış M15 mumu eski ("+candleAgeSec+" sn). Yeni mum bekleniyor.";}
+  return {key,name:m.name,instId:m.instId,source:m.source,last:round(Number(t.last)),change24h:t.open24h&&Number(t.open24h)?round((Number(t.last)/Number(t.open24h)-1)*100,2):null,updatedAt:quoteTs,quoteTime:new Date(quoteTs).toISOString(),quoteAgeSec,quoteFresh,candleFresh,m15Bars:m15.length,h1Bars:h1.length,signal:s};
 }
 function backtest(m15,h1){
   const trades=[];let nextAllowed=0;
@@ -70,12 +73,12 @@ function backtest(m15,h1){
     if(s.signal==="NONE")continue;
     const entryBar=m15[i+1],entry=entryBar.open,dist=s.atr*1.8;
     const sl=s.signal==="BUY"?entry-dist:entry+dist,tp=s.signal==="BUY"?entry+dist*2:entry-dist*2;
-    let result=null,exitTime=null;
+    let result=null,exitTime=null,exitIndex=null;
     for(let j=i+1;j<m15.length;j++){
       const b=m15[j],hitSL=s.signal==="BUY"?b.low<=sl:b.high>=sl,hitTP=s.signal==="BUY"?b.high>=tp:b.low<=tp;
-      if(hitSL||hitTP){result=hitSL?"SL":"TP";exitTime=b.ts;break;}
+      if(hitSL||hitTP){result=hitSL?"SL":"TP";exitTime=b.ts;exitIndex=j;break;}
     }
-    if(result){trades.push({side:s.signal,result,entry:round(entry),sl:round(sl),tp:round(tp),entryTime:entryBar.ts,exitTime});nextAllowed=j+3;}
+    if(result){trades.push({side:s.signal,result,entry:round(entry),sl:round(sl),tp:round(tp),entryTime:entryBar.ts,exitTime});nextAllowed=exitIndex+3;}
   }
   const wins=trades.filter(x=>x.result==="TP").length,losses=trades.length-wins;
   let eq=0,peak=0,dd=0;for(const t of trades){eq+=t.result==="TP"?2:-1;peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq);}
@@ -98,7 +101,7 @@ module.exports=async function(req,res){
       return res.status(200).json({ok:true,provider:"OKX",result:await runBacktest(key)});
     }
     const results=await Promise.all(Object.keys(MARKETS).map(async key=>{try{return await scanOne(key);}catch(e){return{key,name:MARKETS[key].name,instId:MARKETS[key].instId,error:e.message};}}));
-    const ok=results.filter(x=>!x.error).length;
-    return res.status(ok?200:502).json({ok:ok>0,provider:"OKX",updatedAt:new Date().toISOString(),refreshSeconds:23,markets:results});
+    const ok=results.filter(x=>!x.error).length, fresh=results.filter(x=>!x.error&&x.quoteFresh&&x.candleFresh).length;
+    return res.status(ok?200:502).json({ok:ok>0,provider:"OKX",updatedAt:new Date().toISOString(),refreshSeconds:23,freshMarkets:fresh,markets:results});
   }catch(e){return res.status(502).json({ok:false,error:e.message||"AURUM_UNAVAILABLE"});}
 };
