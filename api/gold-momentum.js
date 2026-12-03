@@ -42,7 +42,23 @@ const PAGE=`<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta nam
 $("backtest").addEventListener("click",async()=>{const b=$("backtest"),out=$("backtestResult");b.disabled=true;out.textContent="Gerçek XAU/USD geçmiş verisi analiz ediliyor…";try{const r=await fetch("/api/gold-momentum?format=backtest",{cache:"no-store"}),p=await r.json();if(!r.ok||!p.ok)throw Error(p.message||p.error||"Test başarısız");const pct=x=>x==null?"—":x.toFixed(1)+"%";const pf=p.profitFactor==="Infinity"?"∞":p.profitFactor==null?"—":p.profitFactor.toFixed(2);out.textContent="Dönem: "+p.windowStart.slice(0,10)+" – "+p.windowEnd.slice(0,10)+" | İşlem: "+p.closedTrades+" (açık: "+p.openTrades+") | TP: "+p.wins+" | SL: "+p.losses+" | Kazanma: "+pct(p.winRate)+" | Net: "+p.netR+"R | PF: "+pf+" | Maks. düşüş: "+p.maxDrawdownR+"R | AL: "+p.buy.trades+" işlem / "+pct(p.buy.winRate)+" | SAT: "+p.sell.trades+" işlem / "+pct(p.sell.winRate)+". Spread ve kayma dahil değildir; aynı mumda SL/TP birlikte görülürse SL sayılır.";}catch(e){out.textContent="Test sonucu alınamadı: "+e.message;}finally{b.disabled=false;}});
 $("notify").addEventListener("click",async()=>{const b=$("notify");b.disabled=true;try{if(!("Notification"in window)||!("serviceWorker"in navigator))throw Error("Bu tarayıcı Web Push desteklemiyor.");const permission=await Notification.requestPermission();if(permission!=="granted")throw Error("Bildirim izni verilmedi.");const registration=await navigator.serviceWorker.register("/sw.js");await navigator.serviceWorker.ready;const cr=await fetch("/api/push-config",{cache:"no-store"});const config=await cr.json();if(!config.enabled||!config.publicKey)throw Error("Sunucu tarafı bildirim ayarı henüz etkin değil.");let sub=await registration.pushManager.getSubscription();if(!sub)sub=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:(()=>{const v=config.publicKey,p="=".repeat((4-v.length%4)%4),raw=atob((v+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(raw,c=>c.charCodeAt(0));})()});const sr=await fetch("/api/push-subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(sub)});const saved=await sr.json();if(!sr.ok||!saved.ok)throw Error(saved.error||"Abonelik kaydedilemedi.");b.textContent="✓ Bildirimler açık";$("notice").textContent="Bu cihaz Gold Momentum AL/SAT bildirimlerine abone oldu.";}catch(e){$("notice").textContent="Bildirim kurulamadı: "+e.message;}finally{b.disabled=false;}});
 load();</script></body></html>`;
-async function runComparison(key,res) {
+async function fetchHistoricalWindow(key,interval,startMs,endMs){
+  const step=28*24*60*60*1000,all=new Map();
+  for(let from=startMs;from<endMs;from+=step){
+    const to=Math.min(from+step,endMs),u=new URL("https://api.twelvedata.com/time_series");
+    u.searchParams.set("symbol",C.symbol);u.searchParams.set("interval",interval);
+    u.searchParams.set("timezone","UTC");u.searchParams.set("start_date",new Date(from).toISOString().slice(0,19));
+    u.searchParams.set("end_date",new Date(to).toISOString().slice(0,19));u.searchParams.set("outputsize","5000");u.searchParams.set("order","ASC");
+    const r=await fetch(u,{headers:{Authorization:"apikey "+key}}),j=await r.json();
+    if(!r.ok||j.status==="error"||!Array.isArray(j.values))throw Error(j.message||"Twelve Data "+interval+" history unavailable");
+    for(const v of j.values){const c={datetime:v.datetime,open:+v.open,high:+v.high,low:+v.low,close:+v.close};
+      if([c.open,c.high,c.low,c.close].every(Number.isFinite)&&utc(c.datetime)>0)all.set(c.datetime,c);}
+  }
+  return [...all.values()].sort((a,b)=>utc(a.datetime)-utc(b.datetime));
+}
+function requestedDays(req){const n=Number(req.query&&req.query.days||7);return [7,30,60,90].includes(n)?n:7;}
+
+async function runComparison(key,res,days=7) {
   try {
     const fetchBars=async(interval,size)=>{
       const u=new URL("https://api.twelvedata.com/time_series");
@@ -54,15 +70,15 @@ async function runComparison(key,res) {
         .filter(x=>[x.open,x.high,x.low,x.close].every(Number.isFinite)&&utc(x.datetime)>0)
         .sort((a,b)=>utc(a.datetime)-utc(b.datetime));
     };
-    const now=Date.now(),start=now-7*24*60*60*1000;
-    const [raw15,raw60]=await Promise.all([fetchBars("15min",1000),fetchBars("1h",300)]);
+    const now=Date.now(),start=now-days*24*60*60*1000;
+    const [raw15,raw60]=await Promise.all([fetchHistoricalWindow(key,"15min",start,now),fetchHistoricalWindow(key,"1h",start-60*60*1000*60,now)]);
     const m15=closed(raw15,15,now),h1=closed(raw60,60,now);
     if(m15.length<100||h1.length<55)return res.status(422).json({ok:false,error:"INSUFFICIENT_HISTORY",m15:m15.length,h1:h1.length});
     const result=require("../lib/gold-strategy-compare").compare(m15,h1,start,analyse);
-    return res.status(200).json({ok:true,engine:"GOLD STRATEGY COMPARISON",symbol:C.symbol,dataSource:"Twelve Data",...result});
+    return res.status(200).json({ok:true,engine:"GOLD STRATEGY COMPARISON",symbol:C.symbol,dataSource:"Twelve Data",requestedDays:days,...result});
   }catch(e){return res.status(502).json({ok:false,error:"GOLD_COMPARISON_FAILED",message:e.message});}
 }
-async function runBacktest(key,res) {
+async function runBacktest(key,res,days=7) {
   try {
     const fetchBars=async(interval,size)=>{
       const u=new URL("https://api.twelvedata.com/time_series");
@@ -73,8 +89,8 @@ async function runBacktest(key,res) {
       return j.values.map(v=>({datetime:v.datetime,open:+v.open,high:+v.high,low:+v.low,close:+v.close}))
         .filter(x=>[x.open,x.high,x.low,x.close].every(Number.isFinite)).sort((a,b)=>utc(a.datetime)-utc(b.datetime));
     };
-    const now=Date.now(),start=now-7*24*60*60*1000;
-    const [raw15,raw60]=await Promise.all([fetchBars("15min",1000),fetchBars("1h",300)]);
+    const now=Date.now(),start=now-days*24*60*60*1000;
+    const [raw15,raw60]=await Promise.all([fetchHistoricalWindow(key,"15min",start-60*15*60000,now),fetchHistoricalWindow(key,"1h",start-60*60*60000*60,now)]);
     const m15=closed(raw15,15,now),h1=closed(raw60,60,now);
     if(m15.length<55||h1.length<55)return res.status(422).json({ok:false,error:"INSUFFICIENT_HISTORY",m15:m15.length,h1:h1.length});
     const first=m15.findIndex(x=>utc(x.datetime)>=start);
@@ -102,5 +118,5 @@ async function runBacktest(key,res) {
   }catch(e){return res.status(502).json({ok:false,error:"GOLD_BACKTEST_FAILED",message:e.message});}
 }
 
-module.exports=async function(req,res){res.setHeader("Cache-Control","no-store, no-cache, must-revalidate");if(req.method!=="GET")return res.status(405).send("Method not allowed");if(req.query&&req.query.format==="compare"){res.setHeader("Content-Type","application/json; charset=utf-8");if(!process.env.TWELVE_DATA_API_KEY)return res.status(503).json({ok:false,error:"TWELVE_DATA_API_KEY_MISSING"});return runComparison(process.env.TWELVE_DATA_API_KEY,res);}if(req.query&&req.query.format==="backtest"){res.setHeader("Content-Type","application/json; charset=utf-8");if(!process.env.TWELVE_DATA_API_KEY)return res.status(503).json({ok:false,error:"TWELVE_DATA_API_KEY_MISSING"});return runBacktest(process.env.TWELVE_DATA_API_KEY,res);}if(!req.query||!["json","backtest"].includes(req.query.format)){res.setHeader("Content-Type","text/html; charset=utf-8");return res.status(200).send(PAGE);}res.setHeader("Content-Type","application/json; charset=utf-8");let key=process.env.TWELVE_DATA_API_KEY;if(!key)return res.status(503).json({ok:false,error:"TWELVE_DATA_API_KEY_MISSING"});try{let now=Date.now(),m15,h1;if(cache&&now-cacheAt<45000){m15=cache.m15;h1=cache.h1;}else{[m15,h1]=await Promise.all([candles(key,C.m15),candles(key,C.h1)]);cache={m15,h1};cacheAt=now;}m15=closed(m15,15,now);h1=closed(h1,60,now);let hist=await historyGet(),signal=analyse(m15,h1,hist);await historyPut(signal.history);return res.status(200).json({ok:true,engine:"QUANT PRO GOLD MOMENTUM V2",provider:"Twelve Data",signal,historyPersistence:process.env.KV_REST_API_URL&&process.env.KV_REST_API_TOKEN?"KV":"INSTANCE_MEMORY"});}catch(e){return res.status(502).json({ok:false,error:"GOLD_MOMENTUM_UNAVAILABLE",message:e.message});}};
+module.exports=async function(req,res){res.setHeader("Cache-Control","no-store, no-cache, must-revalidate");if(req.method!=="GET")return res.status(405).send("Method not allowed");if(req.query&&req.query.format==="compare"){res.setHeader("Content-Type","application/json; charset=utf-8");if(!process.env.TWELVE_DATA_API_KEY)return res.status(503).json({ok:false,error:"TWELVE_DATA_API_KEY_MISSING"});return runComparison(process.env.TWELVE_DATA_API_KEY,res,requestedDays(req));}if(req.query&&req.query.format==="backtest"){res.setHeader("Content-Type","application/json; charset=utf-8");if(!process.env.TWELVE_DATA_API_KEY)return res.status(503).json({ok:false,error:"TWELVE_DATA_API_KEY_MISSING"});return runBacktest(process.env.TWELVE_DATA_API_KEY,res,requestedDays(req));}if(!req.query||!["json","backtest"].includes(req.query.format)){res.setHeader("Content-Type","text/html; charset=utf-8");return res.status(200).send(PAGE);}res.setHeader("Content-Type","application/json; charset=utf-8");let key=process.env.TWELVE_DATA_API_KEY;if(!key)return res.status(503).json({ok:false,error:"TWELVE_DATA_API_KEY_MISSING"});try{let now=Date.now(),m15,h1;if(cache&&now-cacheAt<45000){m15=cache.m15;h1=cache.h1;}else{[m15,h1]=await Promise.all([candles(key,C.m15),candles(key,C.h1)]);cache={m15,h1};cacheAt=now;}m15=closed(m15,15,now);h1=closed(h1,60,now);let hist=await historyGet(),signal=analyse(m15,h1,hist);await historyPut(signal.history);return res.status(200).json({ok:true,engine:"QUANT PRO GOLD MOMENTUM V2",provider:"Twelve Data",signal,historyPersistence:process.env.KV_REST_API_URL&&process.env.KV_REST_API_TOKEN?"KV":"INSTANCE_MEMORY"});}catch(e){return res.status(502).json({ok:false,error:"GOLD_MOMENTUM_UNAVAILABLE",message:e.message});}};
 module.exports.__test={C,utc,closed,update,hasOpen,cooling,analyse,atrs,macd,rsi,ema};
