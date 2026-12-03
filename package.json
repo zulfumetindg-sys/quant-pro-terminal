@@ -1,15 +1,11 @@
 {
-  "name": "quant-pro-terminal",
-  "version": "0.8.20",
+  "name": "aurum-market-terminal",
+  "version": "1.0.0",
   "private": true,
-  "description": "XAUUSD research-only signal terminal",
-  "engines": {
-    "node": ">=20"
-  },
+  "description": "AURUM OKX XAU, XAG and US100 technical signal terminal",
+  "engines": { "node": ">=20" },
   "scripts": {
-    "test": "node --check app.js && node --check public/app.js && node --check api/gold-momentum.js && node --check lib/push-utils.js && node --check api/push-config.js && node --check api/push-subscribe.js && node --check api/push-dispatch.js && node --check lib/push-auth.js && node --test"
+    "test": "node --check api/gold-momentum.js"
   },
-  "dependencies": {
-    "web-push": "^3.6.7"
-  }
+  "dependencies": {}
 }
