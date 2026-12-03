@@ -16,6 +16,17 @@ test("open trades are excluded from win rate, PF and net R",()=>{
  assert.equal(s.netR,.6);assert.equal(s.profitFactor,1.6);
 });
 
+test("drawdown uses chronological closed-trade order",()=>{
+ const s=stats([
+  {result:"SL",exitTime:"2026-11-26 10:45:00"},
+  {result:"TP",exitTime:"2026-11-26 10:15:00"},
+  {result:"SL",exitTime:"2026-11-26 11:15:00"},
+  {result:"TP",exitTime:"2026-11-26 11:45:00"}
+ ]);
+ assert.equal(s.netR,1.2);
+ assert.equal(s.maxDrawdownR,1);
+});
+
 test("trend continuation requires matching H1 direction and M15 confirmation",()=>{
  const rising15=bars(100,.3),rising60=bars(100,1.2,60);
  assert.equal(trendSignal(rising15,rising60,2),"BUY");
