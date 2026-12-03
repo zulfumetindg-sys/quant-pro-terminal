@@ -64,7 +64,7 @@ async function independentSilverQuote(){
   silverRefFetchedAt=Date.now();return silverRefCache;
 }
 async function scanOne(key){
-  const m=MARKETS[key];const [m15,h1,ticker]=await Promise.all([
+  const m=MARKETS[key];const [m15,h1,ticker,silverRef]=await Promise.all([
     candles(m.instId,"15m",200),candles(m.instId,"1H",200),
     request("/api/v5/market/ticker",{instId:m.instId}),
     key==="XAG"?independentSilverQuote().catch(e=>({error:e.message})):Promise.resolve(null)
