@@ -67,18 +67,21 @@ async function scanOne(key){
   const m=MARKETS[key];const [m15,h1,ticker]=await Promise.all([
     candles(m.instId,"15m",200),candles(m.instId,"1H",200),
     request("/api/v5/market/ticker",{instId:m.instId}),
-    key==="XAG"?independentSilverQuote():Promise.resolve(null)
+    key==="XAG"?independentSilverQuote().catch(e=>({error:e.message})):Promise.resolve(null)
   ]);
   if(!ticker.length)throw new Error("OKX fiyatı yok");
   const s=signalFor(m15,h1),t=ticker[0],quoteTs=Number(t.ts),quoteAgeSec=Math.max(0,Math.floor((now()-quoteTs)/1000));
   const candleAgeSec=s.candleAgeSec,quoteFresh=Number.isFinite(quoteTs)&&quoteAgeSec<=180,candleFresh=candleAgeSec<=1800;
   let reference=null,referenceFresh=true,priceMatch=true;
   if(key==="XAG"){
-    reference={price:round(silverRef.price,4),updatedAt:silverRef.ts,ageSec:silverRef.ageSec,source:silverRef.source};
-    referenceFresh=silverRef.ageSec<=300;
-    const okxPrice=Number(t.last),diffPct=Math.abs(okxPrice-silverRef.price)/silverRef.price*100;
-    reference.diffPct=round(diffPct,3);reference.match=diffPct<=0.75;
-    priceMatch=referenceFresh&&reference.match;
+    if(silverRef.error){reference={error:silverRef.error,source:"Yahoo Finance · XAG/USD"};referenceFresh=false;priceMatch=false;}
+    else{
+      reference={price:round(silverRef.price,4),updatedAt:silverRef.ts,ageSec:silverRef.ageSec,source:silverRef.source};
+      referenceFresh=silverRef.ageSec<=300;
+      const okxPrice=Number(t.last),diffPct=Math.abs(okxPrice-silverRef.price)/silverRef.price*100;
+      reference.diffPct=round(diffPct,3);reference.match=diffPct<=0.75;
+      priceMatch=referenceFresh&&reference.match;
+    }
   }
   if(!quoteFresh||!candleFresh||!referenceFresh||!priceMatch){
     s.signal="NONE";s.label="BEKLE";s.entry=null;s.sl=null;s.tp=null;s.rr=null;
