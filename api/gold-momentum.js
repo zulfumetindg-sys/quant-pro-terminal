@@ -54,13 +54,13 @@ async function history(instId,bar,count){
 let silverRefCache=null, silverRefFetchedAt=0;
 async function independentSilverQuote(){
   if(silverRefCache&&Date.now()-silverRefFetchedAt<20000)return silverRefCache;
-  const u="https://query1.finance.yahoo.com/v8/finance/chart/XAGUSD%3DX?range=1d&interval=1m&_ts="+Date.now();
+  const u="https://query1.finance.yahoo.com/v8/finance/chart/SI%3DF?range=1d&interval=1m&_ts="+Date.now();
   const r=await fetch(u,{cache:"no-store",headers:{Accept:"application/json","Cache-Control":"no-cache","User-Agent":"Mozilla/5.0"},signal:AbortSignal.timeout(9000)});
   if(!r.ok)throw new Error("Yahoo Finance HTTP "+r.status);
   const j=await r.json(),x=j?.chart?.result?.[0],meta=x?.meta;
   const price=Number(meta?.regularMarketPrice),ts=Number(meta?.regularMarketTime)*1000;
   if(!Number.isFinite(price)||price<=0||!Number.isFinite(ts)||ts<=0)throw new Error("Yahoo Finance XAG/USD verisi geçersiz");
-  silverRefCache={price,ts,ageSec:Math.max(0,Math.floor((Date.now()-ts)/1000)),source:"Yahoo Finance · XAG/USD"};
+  silverRefCache={price,ts,ageSec:Math.max(0,Math.floor((Date.now()-ts)/1000)),source:"Yahoo Finance · Silver Futures (SI=F)"};
   silverRefFetchedAt=Date.now();return silverRefCache;
 }
 async function scanOne(key){
