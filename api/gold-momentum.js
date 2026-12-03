@@ -1,122 +1,104 @@
-const C={symbol:"XAU/USD",m15:"15min",h1:"1h",score:4.2,relaxed:5.2,extension:1.6,cooldown:3,slAtr:1.8,rr:1.6,decimals:2};
-let cache=null,cacheAt=0,localHistory=[];
-const round=n=>Math.round(n*100)/100,sma=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
-function ema(a,p){if(!a.length)return 0;let v=a[0],k=2/(p+1);for(let i=1;i<a.length;i++)v=a[i]*k+v*(1-k);return v;}
-function rsi(a,p=14){if(a.length<=p)return 50;let g=0,l=0;for(let i=1;i<=p;i++){let d=a[i]-a[i-1];if(d>=0)g+=d;else l-=d;}let ag=g/p,al=l/p;for(let i=p+1;i<a.length;i++){let d=a[i]-a[i-1];ag=(ag*(p-1)+Math.max(d,0))/p;al=(al*(p-1)+Math.max(-d,0))/p;}return ag===0&&al===0?50:al===0?100:100-100/(1+ag/al);}
-function macd(a){if(a.length<35)return{histogram:0,signal:0};let f=a[0],s=a[0],kf=2/13,ks=2/27,line=[];for(let x of a){f=x*kf+f*(1-kf);s=x*ks+s*(1-ks);line.push(f-s);}let sig=line[0],k=.2;for(let i=1;i<line.length;i++)sig=line[i]*k+sig*(1-k);return{histogram:line.at(-1)-sig,signal:sig};}
-function atrs(cs,p=14){let tr=cs.map((c,i)=>i?Math.max(c.high-c.low,Math.abs(c.high-cs[i-1].close),Math.abs(c.low-cs[i-1].close)):c.high-c.low),out=[],v=sma(tr.slice(0,p));for(let i=0;i<tr.length;i++){if(i<p)out.push(v);else{v=(v*(p-1)+tr[i])/p;out.push(v);}}return out;}
-function utc(s){if(!s)return 0;let x=s.includes("T")?s:s.replace(" ","T")+"Z",n=Date.parse(x);return Number.isNaN(n)?0:n;}
-function closed(a,m,now=Date.now()){return a.filter(c=>utc(c.datetime)>0&&utc(c.datetime)+m*60000<=now);}
-function update(h,candles){const bars=Array.isArray(candles)?candles:[candles].filter(Boolean);if(!bars.length)return h;return h.map(trade=>{if(trade.status!=="OPEN")return trade;const entryTime=utc(trade.candleUtc);for(const c of bars){const t=utc(c.datetime);if(!t||t<=entryTime)continue;const sl=trade.side==="BUY"?c.low<=trade.sl:c.high>=trade.sl;const tp=trade.side==="BUY"?c.high>=trade.tp:c.low<=trade.tp;if(sl)return{...trade,status:"SL",exitPrice:trade.sl,closedAt:c.datetime};if(tp)return{...trade,status:"TP",exitPrice:trade.tp,closedAt:c.datetime};}return trade;});}
-const hasOpen=h=>h.some(x=>x.status==="OPEN");
-function cooling(h,side,dt){let t=utc(dt);return h.some(x=>x.side===side&&(x.status==="OPEN"||(utc(x.candleUtc)>0&&t-utc(x.candleUtc)<C.cooldown*900000)));}
-async function historyGet(){if(process.env.KV_REST_API_URL&&process.env.KV_REST_API_TOKEN){try{let r=await fetch(process.env.KV_REST_API_URL,{method:"POST",headers:{Authorization:"Bearer "+process.env.KV_REST_API_TOKEN,"Content-Type":"application/json"},body:JSON.stringify(["GET","QUANT_GOLD_MOMENTUM_V2"])}),j=await r.json(),a=j.result?JSON.parse(j.result):[];if(Array.isArray(a))return a;}catch{}}return localHistory;}
-async function historyPut(a){localHistory=a.slice(0,40);if(process.env.KV_REST_API_URL&&process.env.KV_REST_API_TOKEN){try{await fetch(process.env.KV_REST_API_URL,{method:"POST",headers:{Authorization:"Bearer "+process.env.KV_REST_API_TOKEN,"Content-Type":"application/json"},body:JSON.stringify(["SET","QUANT_GOLD_MOMENTUM_V2",JSON.stringify(localHistory)])});}catch{}}}
-async function candles(key,interval){
-  const u=new URL("https://api.twelvedata.com/time_series");
-  u.searchParams.set("symbol",C.symbol);
-  u.searchParams.set("interval",interval);
-  u.searchParams.set("timezone","UTC");
-  u.searchParams.set("outputsize","80");
-  const r=await fetch(u,{headers:{Authorization:"apikey "+key}});
-  const j=await r.json();
-  if(!r.ok||j.status==="error"||!Array.isArray(j.values)||!j.values.length)
-    throw Error(j.message||"Twelve Data "+interval+" verisi alınamadı");
-  const byTime=new Map();
-  for(const v of j.values){
-    const c={datetime:v.datetime,open:Number(v.open),high:Number(v.high),low:Number(v.low),close:Number(v.close)};
-    const valid=[c.open,c.high,c.low,c.close].every(Number.isFinite)&&
-      c.high>=Math.max(c.open,c.close,c.low)&&c.low<=Math.min(c.open,c.close,c.high)&&utc(c.datetime)>0;
-    if(valid)byTime.set(c.datetime,c);
+const MARKETS = {
+  XAU: { name: "ALTIN", instId: "XAU-USDT-SWAP", source: "OKX commodity perpetual · XAU index" },
+  XAG: { name: "GÜMÜŞ", instId: "XAG-USDT-SWAP", source: "OKX commodity perpetual · XAG index" },
+  NAS: { name: "NASDAQ 100", instId: "US100-USDT-SWAP", source: "OKX index perpetual · US100" }
+};
+const BASE = "https://www.okx.com";
+const now = () => Date.now();
+const round = (n, d=2) => Number(Number(n).toFixed(d));
+const ema = (a,p) => { if (!a.length) return 0; let v=a[0], k=2/(p+1); for(let i=1;i<a.length;i++) v=a[i]*k+v*(1-k); return v; };
+function rsi(a,p=14){ if(a.length<=p)return 50; let g=0,l=0; for(let i=1;i<=p;i++){let d=a[i]-a[i-1];g+=Math.max(d,0);l+=Math.max(-d,0);} let ag=g/p,al=l/p; for(let i=p+1;i<a.length;i++){let d=a[i]-a[i-1];ag=(ag*(p-1)+Math.max(d,0))/p;al=(al*(p-1)+Math.max(-d,0))/p;} return al===0?100:100-100/(1+ag/al); }
+function macd(a){ if(a.length<35)return 0; let f=a[0],s=a[0],line=[],kf=2/13,ks=2/27; for(const x of a){f=x*kf+f*(1-kf);s=x*ks+s*(1-ks);line.push(f-s);} let sig=line[0];for(let i=1;i<line.length;i++)sig=line[i]*.2+sig*.8;return line.at(-1)-sig; }
+function atr(cs,p=14){const tr=cs.map((c,i)=>i?Math.max(c.high-c.low,Math.abs(c.high-cs[i-1].close),Math.abs(c.low-cs[i-1].close)):c.high-c.low);let v=tr.slice(0,p).reduce((x,y)=>x+y,0)/p;for(let i=p;i<tr.length;i++)v=(v*(p-1)+tr[i])/p;return v;}
+function signalFor(m15,h1){
+  if(m15.length<60||h1.length<55)throw new Error("Yeterli kapanmış mum yok (M15/H1 için en az 60/55).");
+  const c=m15.map(x=>x.close), hc=h1.map(x=>x.close), last=m15.at(-1), price=last.close;
+  const e9=ema(c.slice(-100),9),e21=ema(c.slice(-150),21),h21=ema(hc.slice(-150),21),h50=ema(hc.slice(-200),50);
+  const mh=macd(c.slice(-150)),rv=rsi(c.slice(-100)),av=atr(m15.slice(-80));
+  const hdir=h21>h50?"BUY":h21<h50?"SELL":"NONE";
+  const mdir=e9>e21?"BUY":e9<e21?"SELL":"NONE";
+  let side=hdir, score=0, checks=[];
+  const add=(name,ok)=>{checks.push({name,ok});if(ok)score++;};
+  add("H1 EMA21/50 yönü",hdir!=="NONE");
+  add("M15 EMA9/21 uyumu",mdir===hdir&&hdir!=="NONE");
+  add("MACD momentum",hdir==="BUY"?mh>0:hdir==="SELL"?mh<0:false);
+  add("RSI yön filtresi",hdir==="BUY"?rv>=50&&rv<70:hdir==="SELL"?rv<=50&&rv>30:false);
+  add("Fiyat EMA21 tarafında",hdir==="BUY"?price>e21:hdir==="SELL"?price<e21:false);
+  const valid=score>=4&&hdir!=="NONE"&&mdir===hdir&&av>0;
+  const entry=round(price),dist=av*1.8;
+  const sl=valid?round(side==="BUY"?entry-dist:entry+dist):null;
+  const tp=valid?round(side==="BUY"?entry+dist*2:entry-dist*2):null;
+  return {signal:valid?side:"NONE",label:valid?(side==="BUY"?"AL":"SAT"):"BEKLE",price:entry,entry:valid?entry:null,sl,tp,rr:valid?"1:2":null,score,maxScore:5,checks,reason:valid?"M15 + H1 yönü ve en az 4/5 teknik koşul uyumlu.":"Giriş koşulları tamamlanmadı; bekle.",h1Trend:hdir,rsi:round(rv,1),atr:round(av,4),macd:round(mh,6),ema9:round(e9),ema21:round(e21),h1ema21:round(h21),h1ema50:round(h50),candleTime:new Date(last.ts).toISOString(),candleAgeSec:Math.max(0,Math.floor((now()-(last.ts+900000))/1000))};
+}
+async function request(path,params){
+  const u=new URL(BASE+path);for(const [k,v] of Object.entries(params))u.searchParams.set(k,String(v));
+  const r=await fetch(u,{headers:{Accept:"application/json"},signal:AbortSignal.timeout(12000)});
+  if(!r.ok)throw new Error("OKX HTTP "+r.status);
+  const j=await r.json();if(j.code!=="0"||!Array.isArray(j.data))throw new Error(j.msg||"OKX veri yanıtı geçersiz");
+  return j.data;
+}
+function parseBars(rows,barMs){return rows.map(x=>({ts:Number(x[0]),open:Number(x[1]),high:Number(x[2]),low:Number(x[3]),close:Number(x[4]),confirm:x[8]})).filter(x=>[x.ts,x.open,x.high,x.low,x.close].every(Number.isFinite)&&x.high>=x.low&&x.confirm==="1"&&x.ts+barMs<=now()).sort((a,b)=>a.ts-b.ts);}
+async function candles(instId,bar,limit=200){const rows=await request("/api/v5/market/candles",{instId,bar,limit});return parseBars(rows,bar==="15m"?900000:3600000);}
+async function history(instId,bar,count){
+  const all=[];let before=null;
+  while(all.length<count){
+    const params={instId,bar,limit:100};if(before)params.after=before;
+    const rows=await request("/api/v5/market/history-candles",params);if(!rows.length)break;
+    const parsed=parseBars(rows,bar==="15m"?900000:3600000);all.push(...parsed);
+    const oldest=Math.min(...rows.map(x=>Number(x[0])));if(!Number.isFinite(oldest)||oldest<=0||rows.length<2)break;before=String(oldest);
+    if(all.length>=count)break;
   }
-  return [...byTime.values()].sort((a,b)=>utc(a.datetime)-utc(b.datetime));
+  const unique=new Map(all.map(x=>[x.ts,x]));return [...unique.values()].sort((a,b)=>a.ts-b.ts).slice(-count);
 }
-function analyse(m15,h1,hist){if(m15.length<55||h1.length<55)throw Error("En az 55 kapanmış M15 ve H1 mumu gerekli.");let last=m15.at(-1),price=last.close,as=atrs(m15),atr=as.at(-1),threshold=round(sma(as.slice(-20))*.95),volOk=atr>=threshold,hc=h1.map(x=>x.close),e21h=ema(hc,21),e50h=ema(hc,50),mh=macd(hc),trend="NEUTRAL",hdir=null;if(e21h>e50h&&mh.histogram>0){trend="BULLISH";hdir="BUY";}else if(e21h<e50h&&mh.histogram<0){trend="BEARISH";hdir="SELL";}
-let mc=m15.map(x=>x.close),prev=mc.at(-2),e9=ema(mc,9),e21=ema(mc,21),rv=rsi(mc),mm=macd(mc),ext=Math.abs(price-e21)/Math.max(atr,.0001),mom=(price-mc[Math.max(0,mc.length-4)])/Math.max(atr,.0001),buy=0,sell=0;if(mom>.3)buy+=Math.min(2.2,mom*1.4);if(mom<-.3)sell+=Math.min(2.2,Math.abs(mom)*1.4);if(e9>e21)buy+=1.2;else if(e9<e21)sell+=1.2;if(mm.histogram>0)buy++;else if(mm.histogram<0)sell++;if(rv>=52&&rv<=66)buy++;else if(rv<=48&&rv>=34)sell++;if(rv<35&&price>prev&&mm.histogram>mm.signal)buy+=1.4;if(rv>65&&price<prev&&mm.histogram<mm.signal)sell+=1.4;
-let side=buy>=sell?"BUY":"SELL",score=+Math.max(buy,sell).toFixed(1),ab=rv<=70,asell=rv>=30,rb=ab&&buy>=C.relaxed&&e9>e21&&rv>52&&price>prev,rs=asell&&sell>=C.relaxed&&e9<e21&&rv<48&&price<prev,raw="NONE",reason="",mode="STANDART";
-if(!volOk)reason="Volatilite düşük (ATR "+round(atr)+" < "+threshold+")";else if(ext>C.extension)reason="Fiyat EMA21'den fazla uzak ("+ext.toFixed(2)+"x ATR)";else if(hdir&&side===hdir&&score>=C.score&&(hdir==="BUY"?ab:asell)){raw=hdir;mode="H1 + MACD HİZALI";reason="Tam hizalama · Skor "+score;}else if(!hdir&&rb){raw="BUY";mode="YÜKSELİŞ DÖNÜŞÜ";score=+buy.toFixed(1);reason="M15 yükseliş dönüşü · RSI "+rv.toFixed(1)+" · H1 nötr";}else if(!hdir&&rs){raw="SELL";mode="DÜŞÜŞ DÖNÜŞÜ";score=+sell.toFixed(1);reason="M15 düşüş dönüşü · RSI "+rv.toFixed(1)+" · H1 nötr";}else if(!hdir&&score>=C.relaxed&&(side==="BUY"?ab:asell)){raw=side;mode="ESNETİLMİŞ";reason="Yönlü skor "+score+" · H1 "+trend;}else reason="Koşullar oluşmadı · H1 "+trend+" · AL "+buy.toFixed(1)+" / SAT "+sell.toFixed(1)+" · RSI "+rv.toFixed(1);
-hist=update(hist,m15);let signal=raw;if(raw!=="NONE"&&cooling(hist,raw,last.datetime)){signal="NONE";reason=raw+" için aynı yönde açık işlem veya 3 mum bekleme süresi aktif.";}
-let sd=round(atr*C.slAtr),td=round(sd*C.rr),sl=signal==="BUY"?round(price-sd):signal==="SELL"?round(price+sd):null,tp=signal==="BUY"?round(price+td):signal==="SELL"?round(price-td):null;if(signal!=="NONE"&&sl!==null&&tp!==null){let id="XAUUSD_"+last.datetime+"_"+signal;if(!hist.some(x=>x.id===id))hist=[{id,symbol:C.symbol,candleUtc:last.datetime,side:signal,mode,score,entry:round(price),sl,tp,status:"OPEN",exitPrice:null,closedAt:null},...hist].slice(0,40);}
-return{symbol:C.symbol,timeframe:"M15 + H1",candleUtc:last.datetime,generatedAt:new Date().toISOString(),price:round(price),signal,score,bullishScore:+buy.toFixed(1),bearishScore:+sell.toFixed(1),reason,modeUsed:mode,h1Trend:trend,atr:round(atr),volThreshold:threshold,ema21DistanceAtr:+ext.toFixed(2),rsi:+rv.toFixed(1),sl,tp,riskReward:signal==="NONE"?null:"1:1.6",historicalWinProbability:"UNAVAILABLE — yeterli bağımsız örneklem yok",history:hist,candleCount:m15.length,h1CandleCount:h1.length};}
-const PAGE=`<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#080d18"><title>QUANT PRO · GOLD MOMENTUM</title><style>*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0,#173253,transparent 45%),#080d18;color:#edf3fb;font:14px system-ui}main{max-width:980px;margin:auto;padding:20px 14px 35px}.top,.hero{display:flex;justify-content:space-between;align-items:center;gap:14px}.top{margin-bottom:26px}.brand{font-weight:900;letter-spacing:.14em}.brand span,.ey{color:#69a8ff}.sub,.muted{color:#91a1b8;font-size:11px}.ey{font-size:10px;letter-spacing:.2em;font-weight:800}h1{font-size:32px;margin:8px 0 4px}button{background:#173d69;border:1px solid #31547c;color:#fff;padding:11px 15px;border-radius:10px;font-weight:800}#notice,.card{background:#111b2b;border:1px solid #273750;border-radius:15px;padding:15px;margin-bottom:12px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.card{margin:0;min-width:0}.wide{grid-column:span 2}.label{font-size:10px;color:#91a1b8;letter-spacing:.13em}.price{font-size:44px;font-weight:900;margin:7px 0}.val{font-size:23px;font-weight:850;margin-top:8px}.sig{display:inline-block;margin-top:8px;padding:9px 14px;border-radius:10px;font-size:19px;font-weight:900;background:#29384d}.BUY{background:#064b38;color:#b5ffe1}.SELL{background:#641f30;color:#ffd0d6}.levels{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}.level{background:#0b1422;padding:11px;border:1px solid #223149;border-radius:10px}.level small{display:block;color:#91a1b8;font-size:10px;margin-bottom:5px}.level b{font-size:20px}.reason{grid-column:1/-1}.reason p{line-height:1.6}.history{overflow:auto;margin-top:12px}.history table{width:100%;border-collapse:collapse;min-width:560px;font-size:12px}.history td,.history th{padding:10px;border-bottom:1px solid #29384d;text-align:left}.history th{color:#91a1b8;font-size:10px}.warn{color:#8495ad;font-size:11px;line-height:1.6;margin-top:16px}@media(max-width:680px){.grid{grid-template-columns:repeat(2,1fr)}.wide{grid-column:span 2}.hero{display:block}.hero button{width:100%;margin-top:14px}.price{font-size:38px}}</style></head><body><main><div class="top"><div><div class="brand">Q QUANT <span>PRO</span></div><div class="sub">GOLD MOMENTUM TERMINAL</div></div><div class="sub">XAUUSD ONLY</div><button id="notify">🔔 Bildirimleri aç</button></div><div class="hero"><div><div class="ey">ALTIN · XAU/USD</div><h1>Gold Momentum</h1><div class="muted">Orijinal strateji · M15 sinyal motoru · H1 ana yön filtresi</div></div><button id="refresh">↻ Veriyi yenile</button></div><div id="notice">Twelve Data verisi bekleniyor…</div><section class="grid"><article class="card wide"><div class="label">SON KAPANMIŞ M15 FİYATI</div><div class="price" id="price">—</div><div class="muted" id="time">—</div></article><article class="card"><div class="label">SİNYAL</div><div class="sig" id="signal">BEKLE</div><div class="muted" id="mode">—</div></article><article class="card"><div class="label">H1 TREND</div><div class="val" id="trend">—</div><div class="muted">EMA21 / EMA50 + MACD</div></article><article class="card"><div class="label">RSI 14</div><div class="val" id="rsi">—</div><div class="muted">M15 momentum</div></article><article class="card"><div class="label">ATR 14</div><div class="val" id="atr">—</div><div class="muted">M15 volatilite</div></article><article class="card"><div class="label">AL / SAT SKORU</div><div class="val" id="scores">—</div><div class="muted">Orijinal puanlama</div></article><article class="card wide"><div class="label">SİNYAL SEVİYELERİ</div><div class="levels"><div class="level"><small>GİRİŞ</small><b id="entry">—</b></div><div class="level"><small>STOP LOSS</small><b id="sl">—</b></div><div class="level"><small>TAKE PROFIT</small><b id="tp">—</b></div><div class="level"><small>R:R</small><b id="rr">—</b></div></div></article><article class="card reason"><div class="label">ANALİZ</div><p id="reason">—</p><div class="muted" id="count"></div></article></section><article class="card reason"><div class="label">7 GÜNLÜK STRATEJİ TESTİ</div><button id="backtest">Geçmiş performansı hesapla</button><div id="backtestResult" class="muted" style="margin-top:10px">Gerçek geçmiş mumlarla test, yalnızca butona bastığında çalışır.</div></article><article class="card history"><div class="label">SON SİNYAL GEÇMİŞİ</div><div id="history" class="muted">Henüz kayıt yok.</div></article><p class="warn">Geçmiş kazanma olasılığı gerçek geçmiş verilerle doğrulanmadığı için gösterilmez. Sistem emir göndermez ve kârlılık garantisi vermez. Aynı mumda hem SL hem TP görülürse temkinli olarak SL kabul edilir.</p></main><script>const $=id=>document.getElementById(id),fmt=x=>x==null||x===""?"—":Number.isFinite(Number(x))?Number(x).toFixed(2):"—";let last=0,busy=false;async function load(){if(busy)return;if(Date.now()-last<45000){$("notice").textContent="Yenileme koruması: "+Math.ceil((45000-(Date.now()-last))/1000)+" saniye bekle.";return;}busy=true;last=Date.now();$("refresh").disabled=true;try{let r=await fetch("/api/gold-momentum?format=json",{cache:"no-store"}),p=await r.json();if(!r.ok||!p.ok)throw Error(p.message||p.error||"Veri alınamadı");let s=p.signal,side=s.signal;$("price").textContent=fmt(s.price);$("time").textContent="M15: "+s.candleUtc+" UTC";$("signal").textContent=side==="BUY"?"AL":side==="SELL"?"SAT":"İŞLEM YOK";$("signal").className="sig "+side;$("mode").textContent=s.modeUsed+" · Skor "+fmt(s.score);$("trend").textContent=s.h1Trend==="BULLISH"?"YUKARI":s.h1Trend==="BEARISH"?"AŞAĞI":"NÖTR";$("rsi").textContent=fmt(s.rsi);$("atr").textContent=fmt(s.atr);$("scores").textContent=fmt(s.bullishScore)+" / "+fmt(s.bearishScore);$("entry").textContent=side==="NONE"?"—":fmt(s.price);$("sl").textContent=fmt(s.sl);$("tp").textContent=fmt(s.tp);$("rr").textContent=s.riskReward||"—";$("reason").textContent=s.reason;$("count").textContent=s.candleCount+" kapanmış M15 · "+s.h1CandleCount+" kapanmış H1 · Kazanma olasılığı: VERİ YOK";$("notice").textContent="Veriler güncellendi · Twelve Data · "+s.generatedAt;let h=s.history||[];$("history").innerHTML=h.length?"<table><thead><tr><th>MUM UTC</th><th>YÖN</th><th>GİRİŞ</th><th>SL</th><th>TP</th><th>SONUÇ</th></tr></thead><tbody>"+h.slice(0,20).map(t=>"<tr><td>"+t.candleUtc+"</td><td>"+t.side+"</td><td>"+fmt(t.entry)+"</td><td>"+fmt(t.sl)+"</td><td>"+fmt(t.tp)+"</td><td>"+t.status+(t.exitPrice?" · "+fmt(t.exitPrice):"")+"</td></tr>").join("")+"</tbody></table>":"Henüz sinyal yok.";}catch(e){$("notice").textContent="Veri alınamadı: "+e.message;$("reason").textContent=e.message;}finally{busy=false;$("refresh").disabled=false;}}$("refresh").addEventListener("click",load);
-$("backtest").addEventListener("click",async()=>{const b=$("backtest"),out=$("backtestResult");b.disabled=true;out.textContent="Gerçek XAU/USD geçmiş verisi analiz ediliyor…";try{const r=await fetch("/api/gold-momentum?format=backtest",{cache:"no-store"}),p=await r.json();if(!r.ok||!p.ok)throw Error(p.message||p.error||"Test başarısız");const pct=x=>x==null?"—":x.toFixed(1)+"%";const pf=p.profitFactor==="Infinity"?"∞":p.profitFactor==null?"—":p.profitFactor.toFixed(2);out.textContent="Dönem: "+p.windowStart.slice(0,10)+" – "+p.windowEnd.slice(0,10)+" | İşlem: "+p.closedTrades+" (açık: "+p.openTrades+") | TP: "+p.wins+" | SL: "+p.losses+" | Kazanma: "+pct(p.winRate)+" | Net: "+p.netR+"R | PF: "+pf+" | Maks. düşüş: "+p.maxDrawdownR+"R | AL: "+p.buy.trades+" işlem / "+pct(p.buy.winRate)+" | SAT: "+p.sell.trades+" işlem / "+pct(p.sell.winRate)+". Spread ve kayma dahil değildir; aynı mumda SL/TP birlikte görülürse SL sayılır.";}catch(e){out.textContent="Test sonucu alınamadı: "+e.message;}finally{b.disabled=false;}});
-$("notify").addEventListener("click",async()=>{const b=$("notify");b.disabled=true;try{if(!("Notification"in window)||!("serviceWorker"in navigator))throw Error("Bu tarayıcı Web Push desteklemiyor.");const permission=await Notification.requestPermission();if(permission!=="granted")throw Error("Bildirim izni verilmedi.");const registration=await navigator.serviceWorker.register("/sw.js");await navigator.serviceWorker.ready;const cr=await fetch("/api/push-config",{cache:"no-store"});const config=await cr.json();if(!config.enabled||!config.publicKey)throw Error("Sunucu tarafı bildirim ayarı henüz etkin değil.");let sub=await registration.pushManager.getSubscription();if(!sub)sub=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:(()=>{const v=config.publicKey,p="=".repeat((4-v.length%4)%4),raw=atob((v+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(raw,c=>c.charCodeAt(0));})()});const sr=await fetch("/api/push-subscribe",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(sub)});const saved=await sr.json();if(!sr.ok||!saved.ok)throw Error(saved.error||"Abonelik kaydedilemedi.");b.textContent="✓ Bildirimler açık";$("notice").textContent="Bu cihaz Gold Momentum AL/SAT bildirimlerine abone oldu.";}catch(e){$("notice").textContent="Bildirim kurulamadı: "+e.message;}finally{b.disabled=false;}});
-load();</script></body></html>`;
-async function fetchHistoricalWindow(key,interval,startMs,endMs){
-  const step=28*24*60*60*1000,all=new Map();
-  for(let from=startMs;from<endMs;from+=step){
-    const to=Math.min(from+step,endMs),u=new URL("https://api.twelvedata.com/time_series");
-    u.searchParams.set("symbol",C.symbol);u.searchParams.set("interval",interval);
-    u.searchParams.set("timezone","UTC");u.searchParams.set("start_date",new Date(from).toISOString().slice(0,19));
-    u.searchParams.set("end_date",new Date(to).toISOString().slice(0,19));u.searchParams.set("outputsize","5000");u.searchParams.set("order","ASC");
-    const r=await fetch(u,{headers:{Authorization:"apikey "+key}}),j=await r.json();
-    if(!r.ok||j.status==="error"||!Array.isArray(j.values))throw Error(j.message||"Twelve Data "+interval+" history unavailable");
-    for(const v of j.values){const c={datetime:v.datetime,open:+v.open,high:+v.high,low:+v.low,close:+v.close};
-      if([c.open,c.high,c.low,c.close].every(Number.isFinite)&&utc(c.datetime)>0)all.set(c.datetime,c);}
-  }
-  return [...all.values()].sort((a,b)=>utc(a.datetime)-utc(b.datetime));
+async function scanOne(key){
+  const m=MARKETS[key];const [m15,h1,ticker]=await Promise.all([
+    candles(m.instId,"15m",200),candles(m.instId,"1H",200),
+    request("/api/v5/market/ticker",{instId:m.instId})
+  ]);
+  if(!ticker.length)throw new Error("OKX fiyatı yok");
+  const s=signalFor(m15,h1),t=ticker[0];
+  return {key,name:m.name,instId:m.instId,source:m.source,last:round(Number(t.last)),change24h:t.open24h&&Number(t.open24h)?round((Number(t.last)/Number(t.open24h)-1)*100,2):null,updatedAt:Number(t.ts),m15Bars:m15.length,h1Bars:h1.length,signal:s};
 }
-function requestedDays(req){const n=Number(req.query&&req.query.days||7);return [7,30,60,90].includes(n)?n:7;}
-
-async function runComparison(key,res,days=7) {
-  try {
-    const fetchBars=async(interval,size)=>{
-      const u=new URL("https://api.twelvedata.com/time_series");
-      u.searchParams.set("symbol",C.symbol);u.searchParams.set("interval",interval);
-      u.searchParams.set("timezone","UTC");u.searchParams.set("outputsize",String(size));
-      const r=await fetch(u,{headers:{Authorization:"apikey "+key}}),j=await r.json();
-      if(!r.ok||j.status==="error"||!Array.isArray(j.values))throw Error(j.message||"Twelve Data "+interval+" unavailable");
-      return j.values.map(v=>({datetime:v.datetime,open:+v.open,high:+v.high,low:+v.low,close:+v.close}))
-        .filter(x=>[x.open,x.high,x.low,x.close].every(Number.isFinite)&&utc(x.datetime)>0)
-        .sort((a,b)=>utc(a.datetime)-utc(b.datetime));
-    };
-    const now=Date.now(),start=now-days*24*60*60*1000;
-    const [raw15,raw60]=await Promise.all([fetchHistoricalWindow(key,"15min",start-15*15*60000,now),fetchHistoricalWindow(key,"1h",start-60*60*1000*60,now)]);
-    const m15=closed(raw15,15,now),h1=closed(raw60,60,now);
-    if(m15.length<100||h1.length<55)return res.status(422).json({ok:false,error:"INSUFFICIENT_HISTORY",m15:m15.length,h1:h1.length});
-    const result=require("../lib/gold-strategy-compare").compare(m15,h1,start,analyse);
-    return res.status(200).json({ok:true,engine:"GOLD STRATEGY COMPARISON",symbol:C.symbol,dataSource:"Twelve Data",requestedDays:days,...result});
-  }catch(e){return res.status(502).json({ok:false,error:"GOLD_COMPARISON_FAILED",message:e.message});}
-}
-async function runBacktest(key,res,days=7) {
-  try {
-    const fetchBars=async(interval,size)=>{
-      const u=new URL("https://api.twelvedata.com/time_series");
-      u.searchParams.set("symbol",C.symbol);u.searchParams.set("interval",interval);
-      u.searchParams.set("timezone","UTC");u.searchParams.set("outputsize",String(size));
-      const r=await fetch(u,{headers:{Authorization:"apikey "+key}}),j=await r.json();
-      if(!r.ok||j.status==="error"||!Array.isArray(j.values))throw Error(j.message||"Twelve Data "+interval+" unavailable");
-      return j.values.map(v=>({datetime:v.datetime,open:+v.open,high:+v.high,low:+v.low,close:+v.close}))
-        .filter(x=>[x.open,x.high,x.low,x.close].every(Number.isFinite)).sort((a,b)=>utc(a.datetime)-utc(b.datetime));
-    };
-    const now=Date.now(),start=now-days*24*60*60*1000;
-    const [raw15,raw60]=await Promise.all([fetchHistoricalWindow(key,"15min",start-60*15*60000,now),fetchHistoricalWindow(key,"1h",start-60*60*60000*60,now)]);
-    const m15=closed(raw15,15,now),h1=closed(raw60,60,now);
-    if(m15.length<55||h1.length<55)return res.status(422).json({ok:false,error:"INSUFFICIENT_HISTORY",m15:m15.length,h1:h1.length});
-    const first=m15.findIndex(x=>utc(x.datetime)>=start);
-    if(first<0)return res.status(422).json({ok:false,error:"NO_M15_BARS_IN_TEST_WINDOW"});
-    let hist=[];
-    for(let i=Math.max(54,first);i<m15.length;i++){
-      const closeAt=utc(m15[i].datetime)+15*60000;
-      const completedH1=h1.filter(x=>utc(x.datetime)+60*60000<=closeAt);
-      if(completedH1.length<55)continue;
-      const result=analyse(m15.slice(0,i+1),completedH1,hist);hist=result.history||hist;
+function backtest(m15,h1){
+  const trades=[];let nextAllowed=0;
+  for(let i=60;i<m15.length-2;i++){
+    if(i<nextAllowed)continue;
+    const bar=m15[i],closeTime=bar.ts+900000;
+    const hDone=h1.filter(x=>x.ts+3600000<=closeTime);
+    if(hDone.length<55)continue;
+    const s=signalFor(m15.slice(0,i+1),hDone);
+    if(s.signal==="NONE")continue;
+    const entryBar=m15[i+1],entry=entryBar.open,dist=s.atr*1.8;
+    const sl=s.signal==="BUY"?entry-dist:entry+dist,tp=s.signal==="BUY"?entry+dist*2:entry-dist*2;
+    let result=null,exitTime=null;
+    for(let j=i+1;j<m15.length;j++){
+      const b=m15[j],hitSL=s.signal==="BUY"?b.low<=sl:b.high>=sl,hitTP=s.signal==="BUY"?b.high>=tp:b.low<=tp;
+      if(hitSL||hitTP){result=hitSL?"SL":"TP";exitTime=b.ts;break;}
     }
-    const trades=hist.filter(t=>utc(t.candleUtc)>=start&&(t.status==="TP"||t.status==="SL")).sort((a,b)=>utc(a.closedAt)-utc(b.closedAt));
-    const wins=trades.filter(t=>t.status==="TP").length,losses=trades.filter(t=>t.status==="SL").length;
-    const netR=wins*C.rr-losses;let equity=0,peak=0,maxDD=0;
-    for(const t of trades){equity+=t.status==="TP"?C.rr:-1;peak=Math.max(peak,equity);maxDD=Math.max(maxDD,peak-equity);}
-    const sideStats=side=>{const a=trades.filter(t=>t.side===side),w=a.filter(t=>t.status==="TP").length;return{trades:a.length,wins:w,losses:a.length-w,winRate:a.length?+(w/a.length*100).toFixed(1):null};};
-    const grossWin=wins*C.rr,grossLoss=losses;
-    return res.status(200).json({ok:true,engine:"GOLD MOMENTUM V2",symbol:C.symbol,timeframe:"M15 + H1",dataSource:"Twelve Data",
-      windowStart:new Date(start).toISOString(),windowEnd:new Date(now).toISOString(),bars:{m15:m15.length,h1:h1.length},
-      closedTrades:trades.length,openTrades:hist.filter(t=>utc(t.candleUtc)>=start&&t.status==="OPEN").length,
-      wins,losses,winRate:trades.length?+(wins/trades.length*100).toFixed(1):null,netR:+netR.toFixed(2),
-      profitFactor:grossLoss?+(grossWin/grossLoss).toFixed(2):(grossWin?"Infinity":null),maxDrawdownR:+maxDD.toFixed(2),
-      buy:sideStats("BUY"),sell:sideStats("SELL"),
-      assumptions:{entry:"signal candle close",stop:"1.8 ATR",target:"1.6R",sameCandle:"SL first (conservative)",lookahead:false,spreadAndSlippage:"not included"},trades});
-  }catch(e){return res.status(502).json({ok:false,error:"GOLD_BACKTEST_FAILED",message:e.message});}
+    if(result){trades.push({side:s.signal,result,entry:round(entry),sl:round(sl),tp:round(tp),entryTime:entryBar.ts,exitTime});nextAllowed=i+3;}
+  }
+  const wins=trades.filter(x=>x.result==="TP").length,losses=trades.length-wins;
+  let eq=0,peak=0,dd=0;for(const t of trades){eq+=t.result==="TP"?2:-1;peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq);}
+  const gross=wins*2;
+  return {closed:trades.length,wins,losses,winRate:trades.length?round(wins/trades.length*100,1):null,netR:round(eq,2),profitFactor:losses?round(gross/losses,2):wins?"Infinity":null,maxDrawdownR:round(dd,2),trades:trades.slice(-25)};
 }
-
-module.exports=async function(req,res){res.setHeader("Cache-Control","no-store, no-cache, must-revalidate");if(req.method!=="GET")return res.status(405).send("Method not allowed");if(req.query&&req.query.format==="compare"){res.setHeader("Content-Type","application/json; charset=utf-8");if(!process.env.TWELVE_DATA_API_KEY)return res.status(503).json({ok:false,error:"TWELVE_DATA_API_KEY_MISSING"});return runComparison(process.env.TWELVE_DATA_API_KEY,res,requestedDays(req));}if(req.query&&req.query.format==="backtest"){res.setHeader("Content-Type","application/json; charset=utf-8");if(!process.env.TWELVE_DATA_API_KEY)return res.status(503).json({ok:false,error:"TWELVE_DATA_API_KEY_MISSING"});return runBacktest(process.env.TWELVE_DATA_API_KEY,res,requestedDays(req));}if(!req.query||!["json","backtest"].includes(req.query.format)){res.setHeader("Content-Type","text/html; charset=utf-8");return res.status(200).send(PAGE);}res.setHeader("Content-Type","application/json; charset=utf-8");let key=process.env.TWELVE_DATA_API_KEY;if(!key)return res.status(503).json({ok:false,error:"TWELVE_DATA_API_KEY_MISSING"});try{let now=Date.now(),m15,h1;if(cache&&now-cacheAt<45000){m15=cache.m15;h1=cache.h1;}else{[m15,h1]=await Promise.all([candles(key,C.m15),candles(key,C.h1)]);cache={m15,h1};cacheAt=now;}m15=closed(m15,15,now);h1=closed(h1,60,now);let hist=await historyGet(),signal=analyse(m15,h1,hist);await historyPut(signal.history);return res.status(200).json({ok:true,engine:"QUANT PRO GOLD MOMENTUM V2",provider:"Twelve Data",signal,historyPersistence:process.env.KV_REST_API_URL&&process.env.KV_REST_API_TOKEN?"KV":"INSTANCE_MEMORY"});}catch(e){return res.status(502).json({ok:false,error:"GOLD_MOMENTUM_UNAVAILABLE",message:e.message});}};
-module.exports.__test={C,utc,closed,update,hasOpen,cooling,analyse,atrs,macd,rsi,ema};
+async function runBacktest(key){
+  const m=MARKETS[key], [m15,h1]=await Promise.all([history(m.instId,"15m",672),history(m.instId,"1H",240)]);
+  if(m15.length<200||h1.length<80)throw new Error("7 günlük test için yeterli OKX geçmiş mumu gelmedi.");
+  const stats=backtest(m15,h1);
+  return {key,name:m.name,instId:m.instId,period:"Son 7 gün",from:new Date(m15[0].ts).toISOString(),to:new Date(m15.at(-1).ts+900000).toISOString(),bars:{m15:m15.length,h1:h1.length},assumptions:{entry:"Sinyalden sonraki M15 mumunun açılışı",stop:"1.8 ATR",target:"2R",sameCandle:"SL önce",lookahead:false,costs:"Dahil değil"},...stats};
+}
+module.exports=async function(req,res){
+  res.setHeader("Cache-Control","no-store, max-age=0");
+  res.setHeader("Access-Control-Allow-Origin","*");
+  if(req.method!=="GET")return res.status(405).json({ok:false,error:"METHOD_NOT_ALLOWED"});
+  try{
+    if(req.query&&req.query.backtest==="1"){
+      const key=String(req.query.symbol||"XAU").toUpperCase();if(!MARKETS[key])return res.status(400).json({ok:false,error:"UNKNOWN_SYMBOL"});
+      return res.status(200).json({ok:true,provider:"OKX",result:await runBacktest(key)});
+    }
+    const results=await Promise.all(Object.keys(MARKETS).map(async key=>{try{return await scanOne(key);}catch(e){return{key,name:MARKETS[key].name,instId:MARKETS[key].instId,error:e.message};}}));
+    const ok=results.filter(x=>!x.error).length;
+    return res.status(ok?200:502).json({ok:ok>0,provider:"OKX",updatedAt:new Date().toISOString(),refreshSeconds:23,markets:results});
+  }catch(e){return res.status(502).json({ok:false,error:e.message||"AURUM_UNAVAILABLE"});}
+};
