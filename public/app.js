@@ -301,6 +301,44 @@ async function loadBacktest() {
   }
 }
 
+async function loadStrategyComparison() {
+  const button = $("strategyCompareBtn");
+  const output = $("strategyCompareResults");
+  if (!allowBacktestRequest(output)) return;
+  button.disabled = true;
+  button.textContent = "Üç strateji karşılaştırılıyor…";
+  output.textContent = "Aynı XAUUSD M15/H1 mumları üzerinde üç ayrı motor test ediliyor. Mevcut sinyal motoru değiştirilmez.";
+  try {
+    const response = await fetchWithTimeout("/api/gold-momentum?format=compare", {cache:"no-store"}, 60000);
+    const p = await response.json();
+    if (!response.ok || !p.ok || !p.strategies) throw new Error(p.message || p.error || "Karşılaştırma başarısız.");
+    const pct = x => x == null ? "—" : Number(x).toFixed(1) + "%";
+    const pf = x => x === "Infinity" ? "∞" : x == null ? "—" : Number(x).toFixed(2);
+    const rows = Object.entries(p.strategies).map(([key, s]) =>
+      '<tr><td><b>' + esc(key + " · " + s.name) + '</b></td><td>' + esc(s.closed) +
+      ' <small>(açık ' + esc(s.open) + ')</small></td><td>' + esc(s.tp) + ' / ' + esc(s.sl) +
+      '</td><td>' + pct(s.winRate) + '</td><td>' + esc(s.netR) + 'R</td><td>' + pf(s.profitFactor) +
+      '</td><td>' + esc(s.maxDrawdownR) + 'R</td></tr>'
+    ).join("");
+    output.innerHTML =
+      '<div class="backtest-row"><b>Üçlü karşılaştırma · ' +
+      esc(p.windowStart.slice(0,16).replace("T"," ")) + ' – ' +
+      esc(p.windowEnd.slice(0,16).replace("T"," ")) + ' UTC</b>' +
+      '<span>Veri: ' + esc(p.dataSource) + ' · XAUUSD · ' + esc(p.bars.m15) +
+      ' M15 / ' + esc(p.bars.h1) + ' H1 mumu</span>' +
+      '<div style="overflow-x:auto"><table><thead><tr><th>Strateji</th><th>Kapanan</th><th>TP / SL</th><th>Kazanma</th><th>Net</th><th>PF</th><th>Maks. DD</th></tr></thead><tbody>' +
+      rows + '</tbody></table></div>' +
+      '<span>A: mevcut GOLD MOMENTUM V2 (değiştirilmedi). B: H1 yönü + M15 trend devamı. C: H1 yönü + M15 kırılım/geri test.</span>' +
+      '<span>Üçünde de SL 1,8 ATR · TP 1,6R · aynı yönde 3 M15 mum bekleme · aynı mumda SL/TP birlikteyse SL önce.</span>' +
+      '<span>Spread/kayma dahil değil. Bu 7 günlük kısa örneklem kârlılık kanıtı değildir; açık işlemler kazanma oranına ve net R hesabına katılmaz.</span></div>';
+  } catch (error) {
+    output.textContent = "Strateji karşılaştırması alınamadı: " + error.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Üç stratejiyi ayrı karşılaştır";
+  }
+}
+
 async function loadForwardTest() {
   const output = $("forwardTestResults");
   if (output) output.textContent = "Eski H1 + H4 ileri test motoru bu sürümde devre dışı. Yanlış strateji verisi göstermemek için yalnızca M15 + H1 Gold Momentum geri testi kullanılıyor.";
@@ -414,6 +452,7 @@ $("journalStatus").textContent = "Veritabanı gerekmiyor · kayıtlar bu cihazı
 $("refreshBtn").addEventListener("click", () => loadSignal());
 $("signalNotificationBtn").addEventListener("click", enableSignalNotifications);
 $("backtestBtn").addEventListener("click", loadBacktest);
+$("strategyCompareBtn").addEventListener("click", loadStrategyComparison);
 function exportForwardArchive() {
   const data = window.QuantForwardArchive && window.QuantForwardArchive.exportBackup(window.localStorage);
   if (!data) { $("forwardArchiveStatus").textContent = "Henüz ileri test arşivi yok."; return; }
