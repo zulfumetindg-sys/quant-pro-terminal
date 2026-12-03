@@ -75,7 +75,7 @@ function backtest(m15,h1){
       const b=m15[j],hitSL=s.signal==="BUY"?b.low<=sl:b.high>=sl,hitTP=s.signal==="BUY"?b.high>=tp:b.low<=tp;
       if(hitSL||hitTP){result=hitSL?"SL":"TP";exitTime=b.ts;break;}
     }
-    if(result){trades.push({side:s.signal,result,entry:round(entry),sl:round(sl),tp:round(tp),entryTime:entryBar.ts,exitTime});nextAllowed=i+3;}
+    if(result){trades.push({side:s.signal,result,entry:round(entry),sl:round(sl),tp:round(tp),entryTime:entryBar.ts,exitTime});nextAllowed=j+3;}
   }
   const wins=trades.filter(x=>x.result==="TP").length,losses=trades.length-wins;
   let eq=0,peak=0,dd=0;for(const t of trades){eq+=t.result==="TP"?2:-1;peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq);}
