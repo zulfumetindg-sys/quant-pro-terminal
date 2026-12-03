@@ -309,7 +309,8 @@ async function loadStrategyComparison() {
   button.textContent = "Üç strateji karşılaştırılıyor…";
   output.textContent = "Aynı XAUUSD M15/H1 mumları üzerinde üç ayrı motor test ediliyor. Mevcut sinyal motoru değiştirilmez.";
   try {
-    const response = await fetchWithTimeout("/api/gold-momentum?format=compare", {cache:"no-store"}, 60000);
+    const days = Number($("strategyCompareDays")?.value || 7);
+    const response = await fetchWithTimeout("/api/gold-momentum?format=compare&days=" + days, {cache:"no-store"}, 120000);
     const p = await response.json();
     if (!response.ok || !p.ok || !p.strategies) throw new Error(p.message || p.error || "Karşılaştırma başarısız.");
     const pct = x => x == null ? "—" : Number(x).toFixed(1) + "%";
