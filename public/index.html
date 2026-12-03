@@ -74,7 +74,7 @@
         <div id="backtestResults" class="backtest-results">Geri test isteğe bağlıdır. Çalıştırılması ek API kotası tüketebilir.</div>
       </div>
       <div class="backtest-tools">
-        <button class="connect-btn" id="strategyCompareBtn">Üç stratejiyi ayrı karşılaştır</button>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label for="strategyCompareDays">Test süresi</label><select id="strategyCompareDays"><option value="7">7 gün</option><option value="30">30 gün</option><option value="60">60 gün</option><option value="90">90 gün</option></select><button class="connect-btn" id="strategyCompareBtn">Üç stratejiyi ayrı karşılaştır</button></div>
         <div id="strategyCompareResults" class="backtest-results">A: Mevcut GOLD MOMENTUM V2 · B: H1 trend + M15 devam · C: M15 kırılım + geri test. Bu karşılaştırma mevcut sinyal motorunu değiştirmez.</div>
       </div>
       <div class="backtest-tools">
