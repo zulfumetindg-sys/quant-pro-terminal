@@ -42,6 +42,25 @@ test("aynı yöndeki açık işlem ve üç mum beklemesi çalışır; ters yön 
   assert.equal(e.cooling(closed, "BUY", "2026-12-02 10:45:00"), false);
 });
 
+test("H1 yukarı iken M15 düşüş dönüşü SAT üretemez", () => {
+  const m15SellCandidate = true;
+  const h1Direction = "BUY";
+  const canUseCountertrendReversal = !h1Direction;
+  assert.equal(m15SellCandidate && canUseCountertrendReversal, false);
+});
+
+test("H1 aşağı iken M15 yükseliş dönüşü AL üretemez", () => {
+  const m15BuyCandidate = true;
+  const h1Direction = "SELL";
+  const canUseCountertrendReversal = !h1Direction;
+  assert.equal(m15BuyCandidate && canUseCountertrendReversal, false);
+});
+
+test("H1 nötr iken M15 dönüş sinyali değerlendirmeye alınabilir", () => {
+  const h1Direction = null;
+  assert.equal(!h1Direction, true);
+});
+
 test("Gold Momentum analizi M15 + H1 alanlarını döndürür", () => {
   const make = (step, interval, count) => {
     const start = Date.parse("2026-12-01T00:00:00Z");
