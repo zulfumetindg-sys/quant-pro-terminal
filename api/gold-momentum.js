@@ -71,7 +71,7 @@ async function runComparison(key,res,days=7) {
         .sort((a,b)=>utc(a.datetime)-utc(b.datetime));
     };
     const now=Date.now(),start=now-days*24*60*60*1000;
-    const [raw15,raw60]=await Promise.all([fetchHistoricalWindow(key,"15min",start,now),fetchHistoricalWindow(key,"1h",start-60*60*1000*60,now)]);
+    const [raw15,raw60]=await Promise.all([fetchHistoricalWindow(key,"15min",start-15*15*60000,now),fetchHistoricalWindow(key,"1h",start-60*60*1000*60,now)]);
     const m15=closed(raw15,15,now),h1=closed(raw60,60,now);
     if(m15.length<100||h1.length<55)return res.status(422).json({ok:false,error:"INSUFFICIENT_HISTORY",m15:m15.length,h1:h1.length});
     const result=require("../lib/gold-strategy-compare").compare(m15,h1,start,analyse);
