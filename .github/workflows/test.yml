@@ -2,7 +2,7 @@ name: QUANT PRO regression tests
 
 on:
   push:
-    branches: [main, feature/mobile-signal-alerts]
+    branches: [main, feature/mobile-signal-alerts, gold-momentum-v2]
   pull_request:
     branches: [main, feature/signal-identity]
 
