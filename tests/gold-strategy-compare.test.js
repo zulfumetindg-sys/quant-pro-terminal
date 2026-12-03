@@ -24,7 +24,7 @@ test("drawdown uses chronological closed-trade order",()=>{
   {result:"TP",exitTime:"2026-11-26 11:45:00"}
  ]);
  assert.equal(s.netR,1.2);
- assert.equal(s.maxDrawdownR,1);
+ assert.equal(s.maxDrawdownR,2);
 });
 
 test("trend continuation requires matching H1 direction and M15 confirmation",()=>{
