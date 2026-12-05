@@ -1,6 +1,5 @@
 const MARKETS = {
   XAU: { name: "ALTIN", instId: "XAU-USDT-SWAP", source: "OKX commodity perpetual · XAU index" },
-  XAG: { name: "GÜMÜŞ", instId: "XAG-USDT-SWAP", source: "OKX commodity perpetual · XAG index" },
   NAS: { name: "NASDAQ 100", instId: "US100-USDT-SWAP", source: "OKX index perpetual · US100" }
 };
 const BASE = "https://www.okx.com";
@@ -51,18 +50,6 @@ async function history(instId,bar,count){
   }
   const unique=new Map(all.map(x=>[x.ts,x]));return [...unique.values()].sort((a,b)=>a.ts-b.ts).slice(-count);
 }
-let silverRefCache=null, silverRefFetchedAt=0;
-async function independentSilverQuote(){
-  if(silverRefCache&&Date.now()-silverRefFetchedAt<20000)return silverRefCache;
-  const u="https://query1.finance.yahoo.com/v8/finance/chart/SI%3DF?range=1d&interval=1m&_ts="+Date.now();
-  const r=await fetch(u,{cache:"no-store",headers:{Accept:"application/json","Cache-Control":"no-cache","User-Agent":"Mozilla/5.0"},signal:AbortSignal.timeout(9000)});
-  if(!r.ok)throw new Error("Yahoo Finance HTTP "+r.status);
-  const j=await r.json(),x=j?.chart?.result?.[0],meta=x?.meta;
-  const price=Number(meta?.regularMarketPrice),ts=Number(meta?.regularMarketTime)*1000;
-  if(!Number.isFinite(price)||price<=0||!Number.isFinite(ts)||ts<=0)throw new Error("Yahoo Finance XAG/USD verisi geçersiz");
-  silverRefCache={price,ts,ageSec:Math.max(0,Math.floor((Date.now()-ts)/1000)),source:"Yahoo Finance · Silver Futures (SI=F)"};
-  silverRefFetchedAt=Date.now();return silverRefCache;
-}
 async function scanOne(key){
   const m=MARKETS[key];const [m15,h1,ticker,silverRef]=await Promise.all([
     candles(m.instId,"15m",200),candles(m.instId,"1H",200),
@@ -72,20 +59,9 @@ async function scanOne(key){
   if(!ticker.length)throw new Error("OKX fiyatı yok");
   const s=signalFor(m15,h1),t=ticker[0],quoteTs=Number(t.ts),quoteAgeSec=Math.max(0,Math.floor((now()-quoteTs)/1000));
   const candleAgeSec=s.candleAgeSec,quoteFresh=Number.isFinite(quoteTs)&&quoteAgeSec<=180,candleFresh=candleAgeSec<=1800;
-  let reference=null,referenceFresh=true,priceMatch=true;
-  if(key==="XAG"){
-    if(silverRef.error){reference={error:silverRef.error,source:"Yahoo Finance · XAG/USD"};referenceFresh=false;priceMatch=false;}
-    else{
-      reference={price:round(silverRef.price,4),updatedAt:silverRef.ts,ageSec:silverRef.ageSec,source:silverRef.source};
-      referenceFresh=silverRef.ageSec<=300;
-      const okxPrice=Number(t.last),diffPct=Math.abs(okxPrice-silverRef.price)/silverRef.price*100;
-      reference.diffPct=round(diffPct,3);reference.match=diffPct<=0.75;
-      priceMatch=referenceFresh&&reference.match;
-    }
-  }
-  if(!quoteFresh||!candleFresh||!referenceFresh||!priceMatch){
+  if(!quoteFresh||!candleFresh){
     s.signal="NONE";s.label="BEKLE";s.entry=null;s.sl=null;s.tp=null;s.rr=null;
-    s.reason=!quoteFresh?"OKX fiyat zamanı eski ("+quoteAgeSec+" sn). Yeni veri bekleniyor.":!candleFresh?"Son tamamlanmış M15 mumu eski ("+candleAgeSec+" sn). Yeni mum bekleniyor.":!referenceFresh?"Bağımsız XAG/USD verisi eski ("+reference.ageSec+" sn); doğrulama yapılamadı.":"OKX ile bağımsız XAG/USD fiyat farkı %"+reference.diffPct+"; eşik %0.75. Sinyal durduruldu.";
+    s.reason=!quoteFresh?"OKX fiyat zamanı eski ("+quoteAgeSec+" sn). Yeni veri bekleniyor.":"Son tamamlanmış M15 mumu eski ("+candleAgeSec+" sn). Yeni mum bekleniyor.";
   }
   return {key,name:m.name,instId:m.instId,source:m.source,last:round(Number(t.last)),change24h:t.open24h&&Number(t.open24h)?round((Number(t.last)/Number(t.open24h)-1)*100,2):null,updatedAt:quoteTs,quoteTime:new Date(quoteTs).toISOString(),quoteAgeSec,quoteFresh,candleFresh,reference,priceMatch,m15Bars:m15.length,h1Bars:h1.length,signal:s};
 }
@@ -128,7 +104,7 @@ module.exports=async function(req,res){
       return res.status(200).json({ok:true,provider:"OKX",result:await runBacktest(key)});
     }
     const results=await Promise.all(Object.keys(MARKETS).map(async key=>{try{return await scanOne(key);}catch(e){return{key,name:MARKETS[key].name,instId:MARKETS[key].instId,error:e.message};}}));
-    const ok=results.filter(x=>!x.error).length, fresh=results.filter(x=>!x.error&&x.quoteFresh&&x.candleFresh&&(x.key!=="XAG"||x.priceMatch)).length;
+    const ok=results.filter(x=>!x.error).length, fresh=results.filter(x=>!x.error&&x.quoteFresh&&x.candleFresh&&true).length;
     return res.status(ok?200:502).json({ok:ok>0,provider:"OKX",updatedAt:new Date().toISOString(),refreshSeconds:23,freshMarkets:fresh,markets:results});
   }catch(e){return res.status(502).json({ok:false,error:e.message||"AURUM_UNAVAILABLE"});}
 };
