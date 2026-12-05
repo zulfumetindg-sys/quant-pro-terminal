@@ -51,10 +51,9 @@ async function history(instId,bar,count){
   const unique=new Map(all.map(x=>[x.ts,x]));return [...unique.values()].sort((a,b)=>a.ts-b.ts).slice(-count);
 }
 async function scanOne(key){
-  const m=MARKETS[key];const [m15,h1,ticker,silverRef]=await Promise.all([
+  const m=MARKETS[key];const [m15,h1,ticker]=await Promise.all([
     candles(m.instId,"15m",200),candles(m.instId,"1H",200),
-    request("/api/v5/market/ticker",{instId:m.instId}),
-    key==="XAG"?independentSilverQuote().catch(e=>({error:e.message})):Promise.resolve(null)
+    request("/api/v5/market/ticker",{instId:m.instId})
   ]);
   if(!ticker.length)throw new Error("OKX fiyatı yok");
   const s=signalFor(m15,h1),t=ticker[0],quoteTs=Number(t.ts),quoteAgeSec=Math.max(0,Math.floor((now()-quoteTs)/1000));
@@ -63,7 +62,7 @@ async function scanOne(key){
     s.signal="NONE";s.label="BEKLE";s.entry=null;s.sl=null;s.tp=null;s.rr=null;
     s.reason=!quoteFresh?"OKX fiyat zamanı eski ("+quoteAgeSec+" sn). Yeni veri bekleniyor.":"Son tamamlanmış M15 mumu eski ("+candleAgeSec+" sn). Yeni mum bekleniyor.";
   }
-  return {key,name:m.name,instId:m.instId,source:m.source,last:round(Number(t.last)),change24h:t.open24h&&Number(t.open24h)?round((Number(t.last)/Number(t.open24h)-1)*100,2):null,updatedAt:quoteTs,quoteTime:new Date(quoteTs).toISOString(),quoteAgeSec,quoteFresh,candleFresh,reference,priceMatch,m15Bars:m15.length,h1Bars:h1.length,signal:s};
+  return {key,name:m.name,instId:m.instId,source:m.source,last:round(Number(t.last)),change24h:t.open24h&&Number(t.open24h)?round((Number(t.last)/Number(t.open24h)-1)*100,2):null,updatedAt:quoteTs,quoteTime:new Date(quoteTs).toISOString(),quoteAgeSec,quoteFresh,candleFresh,m15Bars:m15.length,h1Bars:h1.length,signal:s};
 }
 function backtest(m15,h1){
   const trades=[];let nextAllowed=0;
@@ -104,7 +103,7 @@ module.exports=async function(req,res){
       return res.status(200).json({ok:true,provider:"OKX",result:await runBacktest(key)});
     }
     const results=await Promise.all(Object.keys(MARKETS).map(async key=>{try{return await scanOne(key);}catch(e){return{key,name:MARKETS[key].name,instId:MARKETS[key].instId,error:e.message};}}));
-    const ok=results.filter(x=>!x.error).length, fresh=results.filter(x=>!x.error&&x.quoteFresh&&x.candleFresh&&true).length;
+    const ok=results.filter(x=>!x.error).length, fresh=results.filter(x=>!x.error&&x.quoteFresh&&x.candleFresh).length;
     return res.status(ok?200:502).json({ok:ok>0,provider:"OKX",updatedAt:new Date().toISOString(),refreshSeconds:23,freshMarkets:fresh,markets:results});
   }catch(e){return res.status(502).json({ok:false,error:e.message||"AURUM_UNAVAILABLE"});}
 };
