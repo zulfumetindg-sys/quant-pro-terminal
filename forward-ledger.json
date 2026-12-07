@@ -3,7 +3,7 @@
   "symbol": "XAUUSD",
   "timeframe": "H1 + COMPLETED H4",
   "startTime": "2026-11-26T20:00:00.000Z",
-  "lastCheckedAt": "2026-12-07T13:43:41.687Z",
+  "lastCheckedAt": "2026-12-07T19:47:00.694Z",
   "lastError": null,
   "checks": [
     {
@@ -2682,6 +2682,50 @@
       "checkedAt": "2026-12-07T13:43:41.687Z",
       "ok": true,
       "forwardCandleCount": 257,
+      "warmupComplete": true,
+      "results": [
+        {
+          "slippagePerSideUSD": 0.1,
+          "status": "COLLECTING_MINIMUM_30_CLOSED_TRADES",
+          "closedTradeMetrics": {
+            "tradeCount": 11,
+            "winCount": 3,
+            "lossCount": 8,
+            "winRatePercent": 27.27,
+            "profitFactor": 0.742,
+            "netProfitR": -2.08,
+            "maxDrawdownR": 6.06,
+            "averageR": -0.19,
+            "grossWinR": 5.988,
+            "grossLossR": 8.073,
+            "insufficientSample": true
+          },
+          "openTrade": null
+        },
+        {
+          "slippagePerSideUSD": 0.2,
+          "status": "COLLECTING_MINIMUM_30_CLOSED_TRADES",
+          "closedTradeMetrics": {
+            "tradeCount": 11,
+            "winCount": 3,
+            "lossCount": 8,
+            "winRatePercent": 27.27,
+            "profitFactor": 0.734,
+            "netProfitR": -2.17,
+            "maxDrawdownR": 6.11,
+            "averageR": -0.197,
+            "grossWinR": 5.975,
+            "grossLossR": 8.144,
+            "insufficientSample": true
+          },
+          "openTrade": null
+        }
+      ]
+    },
+    {
+      "checkedAt": "2026-12-07T19:47:00.694Z",
+      "ok": true,
+      "forwardCandleCount": 263,
       "warmupComplete": true,
       "results": [
         {
