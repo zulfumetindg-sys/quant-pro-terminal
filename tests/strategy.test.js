@@ -4,6 +4,14 @@ const assert = require("node:assert/strict");
 const backtest = require("../api/backtest.js").__test;
 const live = require("../api/signal-engine.js").__test;
 const { measureVolatilityShock } = require("../lib/volatility.js");
+
+const verifiedTestCostModel = Object.freeze({
+  verified: true,
+  source: "TEST_FIXTURE_NOT_LIVE_MARKET_DATA",
+  spreadUSD: 0.01,
+  slippagePerSideUSD: 0.005,
+  commissionRoundTripUSDPerOz: 0
+});
 const journal = require("../api/manual-journal.js").__test;
 
 const fs = require("node:fs");
