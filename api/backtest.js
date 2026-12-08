@@ -869,37 +869,6 @@ module.exports = async function handler(req, res) {
   try {
     let candles = [];
 
-    if (mode === "entry-distance-sweep") {
-      return res.status(200).json({
-        ok: true,
-        engine: "QUANT PRO XAUUSD ENTRY DISTANCE THRESHOLD RESEARCH",
-        mode: "RESEARCH_ONLY_PARAMETER_COMPARISON",
-        symbol: SYMBOL,
-        provider: "Twelve Data",
-        thresholdsPercent: [0.05, 0.10, 0.15],
-        unchangedStrategy: {
-          h1: "EMA20 / EMA50",
-          h4: "EMA8 / EMA20",
-          macd: "12/26/9 HISTOGRAM DIRECTION",
-          stopLoss: "ATR14 x 1.5",
-          takeProfit: "2.0R",
-          entry: "NEXT_H1_OPEN_AFTER_SIGNAL",
-          maxHoldingHours: MAX_HOLD_HOURS
-        },
-        costModel: {
-          spreadUSD: SPREAD_USD,
-          slippagePerSideUSD: SLIPPAGES,
-          brokerSpecificCostsVerified: false,
-          purpose: "BACKTEST_COMPARISON_ONLY_NOT_A_LIVE_SIGNAL_GATE"
-        },
-        results: runEntryDistanceSweep(candles, h4, indicators),
-        selectionPolicy: "NO_AUTOMATIC_THRESHOLD_CHANGE; retain 0.10% until out-of-sample evidence supports a change",
-        executionStatus: "RESEARCH_ONLY_NOT_TRADE_READY",
-        warning: "This endpoint compares historical next-H1-open distance proxies, not executable bid/ask quotes. It is exploratory and does not establish a profitable threshold or live win probability.",
-        generatedAt: new Date().toISOString()
-      });
-    }
-
     if (mode === "forward") {
       const url = new URL("https://api.twelvedata.com/time_series");
       url.searchParams.set("symbol", SYMBOL);
@@ -977,6 +946,37 @@ module.exports = async function handler(req, res) {
     }
 
     const indicators = buildIndicators(candles);
+
+    if (mode === "entry-distance-sweep") {
+      return res.status(200).json({
+        ok: true,
+        engine: "QUANT PRO XAUUSD ENTRY DISTANCE THRESHOLD RESEARCH",
+        mode: "RESEARCH_ONLY_PARAMETER_COMPARISON",
+        symbol: SYMBOL,
+        provider: "Twelve Data",
+        thresholdsPercent: [0.05, 0.10, 0.15],
+        unchangedStrategy: {
+          h1: "EMA20 / EMA50",
+          h4: "EMA8 / EMA20",
+          macd: "12/26/9 HISTOGRAM DIRECTION",
+          stopLoss: "ATR14 x 1.5",
+          takeProfit: "2.0R",
+          entry: "NEXT_H1_OPEN_AFTER_SIGNAL",
+          maxHoldingHours: MAX_HOLD_HOURS
+        },
+        costModel: {
+          spreadUSD: SPREAD_USD,
+          slippagePerSideUSD: SLIPPAGES,
+          brokerSpecificCostsVerified: false,
+          purpose: "BACKTEST_COMPARISON_ONLY_NOT_A_LIVE_SIGNAL_GATE"
+        },
+        results: runEntryDistanceSweep(candles, h4, indicators),
+        selectionPolicy: "NO_AUTOMATIC_THRESHOLD_CHANGE; retain 0.10% until out-of-sample evidence supports a change",
+        executionStatus: "RESEARCH_ONLY_NOT_TRADE_READY",
+        warning: "This endpoint compares historical next-H1-open distance proxies, not executable bid/ask quotes. It is exploratory and does not establish a profitable threshold or live win probability.",
+        generatedAt: new Date().toISOString()
+      });
+    }
 
     if (mode === "forward") {
       const forwardCandles = candles.filter(
