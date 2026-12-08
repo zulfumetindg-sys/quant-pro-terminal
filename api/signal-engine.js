@@ -352,9 +352,11 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles = []) {
   const distance =
     Math.abs(currentPrice - entry) / Math.abs(entry) * 100;
 
+  // Freeze the hypothetical entry and all risk levels to completed H1 data.
+  // The live 1-minute close is only a freshness/distance check, never a moving entry.
   const entryFields = {
-    entry: currentPrice,
-    entryReference: "TWELVE_DATA_LAST_1MIN_CANDLE_CLOSE",
+    entry,
+    entryReference: "LAST_COMPLETED_H1_CLOSE_FIXED_FOR_SIGNAL_ID",
     signalReference: "LAST_COMPLETED_H1_CLOSE",
     entryDistancePercent: Number(distance.toFixed(4))
   };
@@ -414,18 +416,18 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles = []) {
   const side = h1.trend;
   const risk = Math.max(
     atr * STOP_ATR,
-    Math.abs(currentPrice) * 0.001
+    Math.abs(entry) * 0.001
   );
 
   const reward = risk * TARGET_R;
 
   const sl = side === "BUY"
-    ? currentPrice - risk
-    : currentPrice + risk;
+    ? entry - risk
+    : entry + risk;
 
   const tp = side === "BUY"
-    ? currentPrice + reward
-    : currentPrice - reward;
+    ? entry + reward
+    : entry - reward;
 
   const signalCandleTime = candles[candles.length - 1].time + 3600000;
   const signalCandleClosedAt = new Date(signalCandleTime).toISOString();
@@ -450,8 +452,26 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles = []) {
     riskReward: "1:2.0",
     riskRewardBasis: "GROSS_BEFORE_SPREAD_SLIPPAGE_AND_COMMISSION",
     entryModelWarning:
-      "Giriş, Twelve Data quote yanıtındaki son 1 dakikalık mumun close fiyatıdır; gerçek zamanlı tick veya işlem yapılabilir bid/ask değildir. Spread, kayma ve komisyon dahil değildir. Mesafe, son tamamlanmış H1 kapanışına göredir."
+      "Varsayımsal giriş, sinyal kimliğine bağlı son tamamlanmış H1 mum kapanışıdır; aynı H1 sinyali boyunca giriş, SL ve TP sabit kalır. Son 1 dakikalık mum close yalnızca fiyat güncelliği ve giriş mesafesi kontrolünde kullanılır; gerçek tick veya işlem yapılabilir bid/ask değildir. Spread, kayma ve komisyon dahil değildir."
   };
+}
+
+function applySignalExpiry(signal, now = Date.now()) {
+  if (!signal || (signal.status !== "BUY" && signal.status !== "SELL")) return signal;
+  const expiry = Date.parse(signal.signalValidUntil || "");
+  if (!Number.isFinite(expiry) || now >= expiry) {
+    return {
+      ...signal,
+      status: "WAIT",
+      reason: "SIGNAL_EXPIRED",
+      entry: null,
+      sl: null,
+      tp: null,
+      riskReward: null,
+      expiredAt: new Date(now).toISOString()
+    };
+  }
+  return signal;
 }
 
 async function getLatestDailyCandles(key) {
@@ -624,7 +644,7 @@ module.exports = async function handler(req, res) {
       : (d1Result.reason?.message || "D1_DATA_UNAVAILABLE");
 
     const h1CandleFreshness = checkLatestCompletedH1Freshness(candles);
-    const signal = marketDataContinuity.continuous && h1CandleFreshness.fresh
+    const rawSignal = marketDataContinuity.continuous && h1CandleFreshness.fresh
       ? createSignal(candles, h4Candles, quote.status === "ok" ? quote.price : null, d1Candles)
       : {
           ...createSignal(candles, h4Candles, null, d1Candles),
@@ -636,6 +656,7 @@ module.exports = async function handler(req, res) {
             ? null
             : Math.floor(h1CandleFreshness.ageMs / 1000)
         };
+    const signal = applySignalExpiry(rawSignal);
 
     const payload = {
       ok: true,
@@ -698,4 +719,4 @@ module.exports = async function handler(req, res) {
 
 
 // Export pure functions for deterministic automated tests. The default export remains the Vercel handler.
-module.exports.__test = { parseTime, normalizeCandles, normalizeDailyCandles, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, createSignal, getLatestDailyCandles, getLatestQuote };
+module.exports.__test = { parseTime, normalizeCandles, normalizeDailyCandles, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, createSignal, applySignalExpiry, getLatestDailyCandles, getLatestQuote };

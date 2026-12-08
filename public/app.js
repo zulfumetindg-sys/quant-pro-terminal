@@ -1,5 +1,6 @@
 let latestSignal = null;
 let lastSignalRequestAt = 0;
+let signalExpiryTimer = null;
 const MIN_REFRESH_MS = 60000;
 
 const $ = id => document.getElementById(id);
@@ -41,7 +42,7 @@ function renderSignal(signal) {
 
   html += '<div class="signal-grid">' +
     '<div><small>Twelve Data son 1 dk mum kapanışı</small><b>' + fmt(signal.currentPrice) + '</b></div>' +
-    '<div><small>Varsayımsal giriş (son 1 dk mum close)</small><b>' + fmt(signal.entry) + '</b></div>' +
+    '<div><small>Sabit varsayımsal giriş (son tamamlanmış H1 close)</small><b>' + fmt(signal.entry) + '</b></div>' +
     '<div><small>Stop loss</small><b>' + fmt(signal.sl) + '</b></div>' +
     '<div><small>Take profit</small><b>' + fmt(signal.tp) + '</b></div>' +
     '<div><small>Brüt risk / getiri (maliyet öncesi)</small><b>' + esc(signal.riskReward || "—") + '</b></div>' +
@@ -56,10 +57,10 @@ function renderSignal(signal) {
     '</div>' +
     '<p class="signal-muted">Volatilite ölçümü yalnızca tanısaldır; doğrulanmış eşik bulunmadığı için tek başına AL/SAT kararını engellemez.</p>';
 
-  html += '<p class="signal-muted">' + esc(signal.reason || signal.entryModelWarning || "Sinyal koşulları kontrol edildi.") + '</p>' +
+  html += '<p class="signal-muted">' + esc(signal.reason === "SIGNAL_EXPIRED" ? "Sinyalin süresi doldu. Yeni tamamlanmış H1 mumu bekleniyor." : (signal.reason || signal.entryModelWarning || "Sinyal koşulları kontrol edildi.")) + '</p>' +
     '<p class="risk-note">RESEARCH_ONLY_NOT_TRADE_READY · Bu sistem emir göndermez. Bağımsız ileri test tamamlanmadığı için kazanma olasılığı üretilmez.</p>';
   html += '<p class="risk-note">H4 mumları UTC 00:00 / 04:00 / 08:00 / 12:00 / 16:00 / 20:00 sınırlarında oluşturulur. XM MT5 sunucu saatiyle H4 hizalaması doğrulanmadı; XM grafiğiyle aynı H4 trendi varsayma.</p>' +
-    '<p class="risk-note">Geri testte giriş mesafesi sonraki H1 açılışıyla yaklaşık modellenir; canlı panelde son 1 dakikalık mum kapanışı kullanılır. Bu nedenle canlı ve tarihsel giriş koşulları birebir aynı değildir.</p>';
+    '<p class="risk-note">Geri testte giriş sonraki H1 açılışıyla yaklaşık modellenir; canlı sinyalin sabit varsayımsal girişi sinyal kimliğine bağlı son tamamlanmış H1 kapanışıdır. Canlı ve tarihsel giriş koşulları birebir aynı değildir.</p>';
 
 
   if (signal.signalId && signal.signalValidUntil) {
@@ -73,6 +74,36 @@ function renderSignal(signal) {
   }
 
   box.innerHTML = html;
+}
+
+function scheduleSignalExpiry(signal) {
+  if (signalExpiryTimer) clearTimeout(signalExpiryTimer);
+  signalExpiryTimer = null;
+  if (!signal || (signal.status !== "BUY" && signal.status !== "SELL")) return;
+  const expiry = Date.parse(signal.signalValidUntil || "");
+  if (!Number.isFinite(expiry)) return;
+  const expireNow = () => {
+    if (!latestSignal || latestSignal.signalId !== signal.signalId ||
+        (latestSignal.status !== "BUY" && latestSignal.status !== "SELL")) return;
+    latestSignal = {
+      ...latestSignal,
+      status: "WAIT",
+      reason: "SIGNAL_EXPIRED",
+      entry: null,
+      sl: null,
+      tp: null,
+      riskReward: null
+    };
+    renderSignal(latestSignal);
+    updateStats(latestSignal, false);
+    setNotice("Sinyalin süresi doldu", "Eski AL/SAT sinyali artık aktif değil. Yeni tamamlanmış H1 mumu ve güncel veri bekleniyor.", "bad");
+  };
+  const remaining = expiry - Date.now();
+  if (remaining <= 0) {
+    expireNow();
+    return;
+  }
+  signalExpiryTimer = setTimeout(expireNow, remaining);
 }
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = 30000) {
@@ -213,6 +244,7 @@ async function loadSignal(force = false) {
     latestSignal = payload.signal || null;
     notifyNewSignal(latestSignal);
     renderSignal(latestSignal);
+    scheduleSignalExpiry(latestSignal);
     renderManualJournal();
     const online = payload.quote && payload.quote.status === "ok";
     updateStats(latestSignal, online);
