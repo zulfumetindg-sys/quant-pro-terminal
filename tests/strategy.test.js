@@ -447,14 +447,14 @@ test("live signal identity is stable for one completed H1 setup and changes on t
   assert.notEqual(nextSignal.signalId, first.signalId);
 });
 
-test("live signal and historical engine agree on identical completed H1/H4 data and entry quote", () => {
+test("live signal uses fixed completed H1 close while historical backtest uses next H1 open", () => {
   const base = Date.UTC(2026, 0, 5, 0, 0, 0);
   const data = Array.from({ length: 500 }, (_, i) =>
     candle(base + i * 3600000, 2300 + i * 0.08 + 5 * Math.sin(i / 11), 1)
   );
 
-  // The signal is confirmed at H1 candle 495 close; candle 496 open
-  // is the common reproducible entry-price reference for both engines.
+  // The live signal anchors levels to the completed H1 close.
+  // The historical simulator separately models entry at the next H1 open.
   const signalIndex = 495;
   const liveHistory = data.slice(0, signalIndex + 1);
   const liveH4 = live.aggregateH4(liveHistory);
@@ -475,7 +475,8 @@ test("live signal and historical engine agree on identical completed H1/H4 data 
     historicalSignal ? historicalSignal.side : "WAIT"
   );
   if (historicalSignal) {
-    assert.equal(liveSignal.entry, quote);
+    assert.equal(liveSignal.entry, liveHistory[liveHistory.length - 1].close);
+    assert.equal(liveSignal.entryReference, "LAST_COMPLETED_H1_CLOSE_FIXED_FOR_SIGNAL_ID");
     assert.equal(liveSignal.riskReward, "1:2.0");
     assert.ok(Math.abs(liveSignal.atr - historicalSignal.atr) < 1e-9);
   } else {
