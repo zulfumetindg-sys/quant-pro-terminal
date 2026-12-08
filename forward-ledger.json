@@ -3,8 +3,14 @@
   "symbol": "XAUUSD",
   "timeframe": "H1 + COMPLETED H4",
   "startTime": "2026-11-26T20:00:00.000Z",
-  "lastCheckedAt": "2026-12-08T09:31:27.888Z",
-  "lastError": null,
+  "lastCheckedAt": "2026-12-08T10:43:55.465Z",
+  "lastError": {
+    "at": "2026-12-08T10:43:55.465Z",
+    "httpStatus": 502,
+    "error": "HISTORICAL_DATA_ERROR",
+    "message": "You have run out of API credits for the current minute. 13 API credits were used, with the current limit being 8. Wait for the next minute or consider switching to a higher tier plan at https://twelvedata.com/pricing",
+    "historyStatus": null
+  },
   "checks": [
     {
       "checkedAt": "2026-11-26T21:14:37.669Z",
@@ -3193,6 +3199,12 @@
           }
         }
       ]
+    },
+    {
+      "checkedAt": "2026-12-08T10:43:55.465Z",
+      "ok": false,
+      "error": "HISTORICAL_DATA_ERROR",
+      "httpStatus": 502
     }
   ],
   "trades": [
