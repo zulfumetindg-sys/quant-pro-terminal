@@ -315,6 +315,51 @@ test("live signal entry and risk levels are based on the latest 1-minute candle 
   assert.equal(signal.riskRewardBasis, "GROSS_BEFORE_SPREAD_SLIPPAGE_AND_COMMISSION");
   assert.equal(signal.historicalWinProbability, "UNAVAILABLE");
   assert.equal(signal.executionStatus, "RESEARCH_ONLY_NOT_TRADE_READY");
+  assert.equal(signal.d1Trend, "UNAVAILABLE");
+  assert.equal(signal.d1Status, "UNAVAILABLE");
+  for (const obsolete of ["maxRiskPercent", "accountCurrency", "accountBalanceScenariosEUR", "riskBudgetScenariosEUR", "riskSizingStatus"]) {
+    assert.equal(Object.hasOwn(signal, obsolete), false);
+  }
+});
+
+test("D1 is displayed as auxiliary context and never overrides the H1/H4 signal", () => {
+  const base = Date.UTC(2026, 0, 5, 0, 0, 0);
+  const h1 = Array.from({ length: 500 }, (_, i) =>
+    candle(base + i * 3600000, 2000 + i * 0.25, 0.8)
+  );
+  const h4 = live.aggregateH4(h1);
+  const d1 = Array.from({ length: 70 }, (_, i) =>
+    candle(base + i * 86400000, 3000 - i * 2, 3)
+  );
+  const signal = live.createSignal(h1, h4, h1[h1.length - 1].close, d1);
+
+  assert.equal(signal.status, "BUY");
+  assert.equal(signal.d1Trend, "SELL");
+  assert.equal(signal.d1Status, "AVAILABLE_AUXILIARY_ONLY");
+  assert.equal(signal.executionStatus, "RESEARCH_ONLY_NOT_TRADE_READY");
+});
+
+test("daily candle normalization excludes the unfinished daily candle and invalid OHLC", () => {
+  const now = Date.UTC(2026, 0, 10, 12, 0, 0);
+  const values = Array.from({ length: 55 }, (_, i) => {
+    const time = Date.UTC(2025, 10, 16 + i, 0, 0, 0);
+    return {
+      datetime: new Date(time).toISOString().slice(0, 19).replace("T", " "),
+      open: "100", high: String(Math.max(102, 101 + i * 0.1)), low: "99", close: String(100 + i * 0.1)
+    };
+  });
+  values.push({
+    datetime: "2026-01-10 00:00:00",
+    open: "100", high: "103", low: "99", close: "102"
+  });
+  values.push({
+    datetime: "2026-01-08 00:00:00",
+    open: "100", high: "90", low: "99", close: "101"
+  });
+
+  const normalized = live.normalizeDailyCandles(values, now);
+  assert.equal(normalized.length, 55);
+  assert.equal(normalized.at(-1).time, Date.UTC(2026, 0, 9, 0, 0, 0));
 });
 
 test("live engine requires recent H1/H4 history continuity and a current completed H4 bar", () => {

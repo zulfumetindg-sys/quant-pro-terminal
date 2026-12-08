@@ -37,7 +37,7 @@ function renderSignal(signal) {
 
   let html = '<div class="signal-top"><span class="signal-side ' +
     (side === "BUY" ? "buy" : side === "SELL" ? "sell" : "wait") +
-    '">' + label + '</span><span class="signal-muted">XAUUSD · H1 + tamamlanmış H4</span></div>';
+    '">' + label + '</span><span class="signal-muted">XAUUSD · H1 + tamamlanmış H4 · D1 yardımcı</span></div>';
 
   html += '<div class="signal-grid">' +
     '<div><small>Twelve Data son 1 dk mum kapanışı</small><b>' + fmt(signal.currentPrice) + '</b></div>' +
@@ -48,6 +48,8 @@ function renderSignal(signal) {
     '<div><small>Son tamamlanmış H1 kapanışına mesafe</small><b>' + (signal.entryDistancePercent == null ? "—" : esc(signal.entryDistancePercent) + "%") + '</b></div>' +
     '<div><small>Geçmiş kazanma oranı</small><b>' + esc(signal.historicalWinProbability || "UNAVAILABLE") + '</b></div>' +
     '<div><small>H1 / H4 trendi</small><b>' + trend(signal.h1Trend) + ' / ' + trend(signal.h4Trend) + '</b></div>' +
+    '<div><small>D1 yardımcı eğilimi (AL/SAT kararını etkilemez)</small><b>' +
+      (signal.d1Status === "AVAILABLE_AUXILIARY_ONLY" ? trend(signal.d1Trend) : "VERİ YOK") + '</b></div>' +
     '<div><small>Son H1 volatilite / önceki 14 H1 ortalaması</small><b>' +
       (signal.volatilityShock && signal.volatilityShock.available ? Number(signal.volatilityShock.ratio).toFixed(2) + 'x' : 'VERİ YOK') +
     '</b></div>' +
