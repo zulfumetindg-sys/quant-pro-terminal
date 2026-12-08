@@ -372,7 +372,7 @@ test("live signal entry and risk levels are based on the latest 1-minute candle 
   assert.equal(signal.riskReward, "1:2.0");
   assert.equal(signal.riskRewardBasis, "GROSS_BEFORE_COSTS");
   assert.ok(signal.netRiskReward >= 1.8);
-  assert.equal(signal.costModelStatus, "VERIFIED_ASSUMPTIONS");
+  assert.equal(signal.costModelStatus, "CALLER_ATTESTED_COST_INPUTS");
   assert.equal(signal.historicalWinProbability, "UNAVAILABLE");
   assert.equal(signal.executionStatus, "RESEARCH_ONLY_NOT_TRADE_READY");
 });
