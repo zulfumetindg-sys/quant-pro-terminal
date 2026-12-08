@@ -354,7 +354,6 @@ function createSignal(candles, h4Candles, currentPrice, d1Candles = []) {
 
   // Freeze the hypothetical entry and all risk levels to completed H1 data.
   // The live 1-minute close is only a freshness/distance check, never a moving entry.
-  const entry = h1.price;
   const entryFields = {
     entry,
     entryReference: "LAST_COMPLETED_H1_CLOSE_FIXED_FOR_SIGNAL_ID",
