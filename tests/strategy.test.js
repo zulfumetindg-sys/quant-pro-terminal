@@ -345,7 +345,7 @@ test("daily candle normalization excludes the unfinished daily candle and invali
     const time = Date.UTC(2025, 10, 16 + i, 0, 0, 0);
     return {
       datetime: new Date(time).toISOString().slice(0, 19).replace("T", " "),
-      open: "100", high: "102", low: "99", close: String(100 + i * 0.1)
+      open: "100", high: String(Math.max(102, 101 + i * 0.1)), low: "99", close: String(100 + i * 0.1)
     };
   });
   values.push({
