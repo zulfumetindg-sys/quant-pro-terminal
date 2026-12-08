@@ -144,6 +144,48 @@ test("historical regime diagnostics are optional and cannot change the core sign
   assert.ok(withDiagnostics.volatilityShock);
 });
 
+test("historical entry-distance threshold is configurable without changing the default 0.10 percent", () => {
+  const base = Date.UTC(2026, 0, 5, 0, 0, 0);
+  const data = Array.from({ length: 500 }, (_, i) => {
+    const mid = 2300 + i * 0.08 + 5 * Math.sin(i / 11);
+    return {
+      time: base + i * 3600000,
+      open: mid - 0.05,
+      high: mid + 1.1,
+      low: mid - 1.0,
+      close: mid + 0.03 * Math.cos(i / 3)
+    };
+  });
+  const index = 495;
+  const reference = data[index].close;
+  const nextOpen = reference * 1.0012;
+  data[index + 1].open = nextOpen;
+  data[index + 1].high = Math.max(data[index + 1].high, nextOpen);
+  data[index + 1].low = Math.min(data[index + 1].low, nextOpen);
+
+  const h4 = backtest.makeH4(data);
+  const indicators = backtest.buildIndicators(data);
+  const closeTime = data[index].time + 3600000;
+  const h4Index = h4.findIndex(x => x.end === closeTime);
+  assert.ok(h4Index >= 20);
+
+  const defaultThreshold = backtest.getSignal(data, h4, indicators, index, h4Index);
+  const strictThreshold = backtest.getSignal(data, h4, indicators, index, h4Index, {
+    maxEntryDistancePercent: 0.10,
+    includeDiagnostics: false
+  });
+  const relaxedThreshold = backtest.getSignal(data, h4, indicators, index, h4Index, {
+    maxEntryDistancePercent: 0.15,
+    includeDiagnostics: false
+  });
+
+  assert.equal(defaultThreshold, null);
+  assert.equal(strictThreshold, null);
+  assert.ok(relaxedThreshold);
+  assert.ok(relaxedThreshold.entryDistancePercent > 0.10);
+  assert.ok(relaxedThreshold.entryDistancePercent <= 0.15);
+});
+
 test("live and historical indicator calculations agree on the same completed candles", () => {
   const base = Date.UTC(2026, 0, 5, 0, 0, 0);
   const data = Array.from({ length: 600 }, (_, i) => {
