@@ -443,7 +443,7 @@ function createSignal(candles, h4Candles, currentPrice, costModel = null) {
       grossRiskReward: "1:2.0",
       minimumNetRiskReward: "1:1.8",
       netRiskReward: Number.isFinite(netRiskReward) ? Number(netRiskReward.toFixed(3)) : null,
-      costModelStatus: "VERIFIED_ASSUMPTIONS",
+      costModelStatus: "CALLER_ATTESTED_COST_INPUTS",
       costModel: costs
     };
   }
@@ -480,10 +480,10 @@ function createSignal(candles, h4Candles, currentPrice, costModel = null) {
     riskRewardBasis: "GROSS_BEFORE_COSTS",
     minimumNetRiskReward: "1:1.8",
     netRiskReward: Number(netRiskReward.toFixed(3)),
-    costModelStatus: "VERIFIED_ASSUMPTIONS",
+    costModelStatus: "CALLER_ATTESTED_COST_INPUTS",
     costModel: costs,
     entryModelWarning:
-      "Giriş, Twelve Data quote yanıtındaki son 1 dakikalık mumun close fiyatıdır; gerçek zamanlı tick veya işlem yapılabilir bid/ask değildir. Spread, kayma ve komisyon dahil değildir. Mesafe, son tamamlanmış H1 kapanışına göredir."
+      "Giriş referansı Twelve Data son 1 dakikalık mum kapanışıdır; gerçek tick veya işlem yapılabilir bid/ask değildir. Net R:R, sağlanan USD/ons maliyet senaryosuyla hesaplanır; gerçek piyasa yürütme maliyetinin bağımsız kanıtı değildir."
   };
 }
 
