@@ -284,7 +284,29 @@ function analyzeTrend(candles, fastPeriod, slowPeriod) {
   };
 }
 
-function createSignal(candles, h4Candles, currentPrice) {
+function validateLiveCostModel(costModel) {
+  if (!costModel || costModel.verified !== true ||
+      typeof costModel.source !== "string" || !costModel.source.trim()) {
+    return { valid: false, reason: "LIVE_COST_MODEL_UNVERIFIED" };
+  }
+  const spreadUSD = Number(costModel.spreadUSD);
+  const slippagePerSideUSD = Number(costModel.slippagePerSideUSD);
+  const commissionRoundTripUSDPerOz = Number(costModel.commissionRoundTripUSDPerOz);
+  if (![spreadUSD, slippagePerSideUSD, commissionRoundTripUSDPerOz].every(Number.isFinite) ||
+      spreadUSD < 0 || slippagePerSideUSD < 0 || commissionRoundTripUSDPerOz < 0) {
+    return { valid: false, reason: "LIVE_COST_MODEL_INVALID" };
+  }
+  return {
+    valid: true,
+    source: costModel.source,
+    spreadUSD,
+    slippagePerSideUSD,
+    commissionRoundTripUSDPerOz,
+    roundTripCostUSDPerOz: spreadUSD + 2 * slippagePerSideUSD + commissionRoundTripUSDPerOz
+  };
+}
+
+function createSignal(candles, h4Candles, currentPrice, costModel = null) {
   const h1 = analyzeTrend(candles, 20, 50);
   const h4 = analyzeTrend(h4Candles, 8, 20);
 
@@ -393,6 +415,38 @@ function createSignal(candles, h4Candles, currentPrice) {
   );
 
   const reward = risk * TARGET_R;
+  const costs = validateLiveCostModel(costModel);
+  if (!costs.valid) {
+    return {
+      ...base,
+      ...entryFields,
+      status: "WAIT",
+      reason: costs.reason,
+      grossRiskReward: "1:2.0",
+      minimumNetRiskReward: "1:1.8",
+      netRiskReward: null,
+      costModelStatus: "UNVERIFIED"
+    };
+  }
+
+  // Conservative round-trip cost treatment: costs increase the loss at the
+  // stop and reduce the reward at the target. Values are USD per ounce.
+  const netRisk = risk + costs.roundTripCostUSDPerOz;
+  const netReward = reward - costs.roundTripCostUSDPerOz;
+  const netRiskReward = netReward > 0 ? netReward / netRisk : 0;
+  if (!Number.isFinite(netRiskReward) || netRiskReward < 1.8) {
+    return {
+      ...base,
+      ...entryFields,
+      status: "WAIT",
+      reason: "NET_RISK_REWARD_BELOW_1_8",
+      grossRiskReward: "1:2.0",
+      minimumNetRiskReward: "1:1.8",
+      netRiskReward: Number.isFinite(netRiskReward) ? Number(netRiskReward.toFixed(3)) : null,
+      costModelStatus: "VERIFIED_ASSUMPTIONS",
+      costModel: costs
+    };
+  }
 
   const sl = side === "BUY"
     ? currentPrice - risk
@@ -423,7 +477,11 @@ function createSignal(candles, h4Candles, currentPrice) {
     sl: Number(sl.toFixed(3)),
     tp: Number(tp.toFixed(3)),
     riskReward: "1:2.0",
-    riskRewardBasis: "GROSS_BEFORE_SPREAD_SLIPPAGE_AND_COMMISSION",
+    riskRewardBasis: "GROSS_BEFORE_COSTS",
+    minimumNetRiskReward: "1:1.8",
+    netRiskReward: Number(netRiskReward.toFixed(3)),
+    costModelStatus: "VERIFIED_ASSUMPTIONS",
+    costModel: costs,
     entryModelWarning:
       "Giriş, Twelve Data quote yanıtındaki son 1 dakikalık mumun close fiyatıdır; gerçek zamanlı tick veya işlem yapılabilir bid/ask değildir. Spread, kayma ve komisyon dahil değildir. Mesafe, son tamamlanmış H1 kapanışına göredir."
   };
@@ -639,4 +697,4 @@ module.exports = async function handler(req, res) {
 
 
 // Export pure functions for deterministic automated tests. The default export remains the Vercel handler.
-module.exports.__test = { parseTime, normalizeCandles, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, createSignal, getLatestQuote };
+module.exports.__test = { parseTime, normalizeCandles, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, validateLiveCostModel, createSignal, getLatestQuote };
