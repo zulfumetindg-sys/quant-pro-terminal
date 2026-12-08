@@ -297,6 +297,22 @@ test("metrics calculate win rate, profit factor, net R and drawdown deterministi
   assert.equal(metrics.insufficientSample, true);
 });
 
+test("live cost model validation rejects missing, negative and non-finite costs", () => {
+  assert.equal(live.validateLiveCostModel(null).valid, false);
+  assert.equal(live.validateLiveCostModel({
+    verified: true, source: "TEST", spreadUSD: -0.01,
+    slippagePerSideUSD: 0.01, commissionRoundTripUSDPerOz: 0
+  }).valid, false);
+  assert.equal(live.validateLiveCostModel({
+    verified: true, source: "TEST", spreadUSD: 0.01,
+    slippagePerSideUSD: Number.NaN, commissionRoundTripUSDPerOz: 0
+  }).valid, false);
+  assert.equal(live.validateLiveCostModel({
+    verified: true, source: "TEST", spreadUSD: 0.01,
+    slippagePerSideUSD: 0.01, commissionRoundTripUSDPerOz: 0
+  }).valid, true);
+});
+
 test("live signal fails closed when verified round-trip costs are unavailable", () => {
   const base = Date.UTC(2026, 0, 5, 0, 0, 0);
   const data = Array.from({ length: 500 }, (_, i) =>
