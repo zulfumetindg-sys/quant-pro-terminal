@@ -55,6 +55,33 @@ function normalizeCandles(values) {
   return [...byTime.values()].sort((a, b) => a.time - b.time);
 }
 
+function normalizeDailyCandles(values, now = Date.now()) {
+  const byTime = new Map();
+
+  for (const raw of values) {
+    const time = parseTime(raw.datetime);
+    const candle = {
+      time,
+      datetime: Number.isFinite(time) ? new Date(time).toISOString() : null,
+      open: Number(raw.open),
+      high: Number(raw.high),
+      low: Number(raw.low),
+      close: Number(raw.close)
+    };
+    const validPrices = [candle.open, candle.high, candle.low, candle.close]
+      .every(Number.isFinite);
+    const validOHLC = validPrices &&
+      candle.high >= Math.max(candle.open, candle.close, candle.low) &&
+      candle.low <= Math.min(candle.open, candle.close, candle.high);
+
+    // Keep only fully elapsed UTC daily bars; the current daily candle is auxiliary data only.
+    if (!Number.isFinite(time) || time + 86400000 > now || !validOHLC) continue;
+    byTime.set(time, candle);
+  }
+
+  return [...byTime.values()].sort((a, b) => a.time - b.time);
+}
+
 function checkLatestCompletedH1Freshness(candles, now = Date.now(), maxAgeMs = 3600000) {
   if (!Array.isArray(candles) || candles.length === 0) {
     return { fresh: false, ageMs: null, reason: "H1_CANDLES_UNAVAILABLE" };
@@ -284,19 +311,17 @@ function analyzeTrend(candles, fastPeriod, slowPeriod) {
   };
 }
 
-function createSignal(candles, h4Candles, currentPrice) {
+function createSignal(candles, h4Candles, currentPrice, d1Candles = []) {
   const h1 = analyzeTrend(candles, 20, 50);
   const h4 = analyzeTrend(h4Candles, 8, 20);
+  const d1 = analyzeTrend(Array.isArray(d1Candles) ? d1Candles : [], 20, 50);
 
   const volatilityShock = measureVolatilityShock(candles);
   const base = {
     volatilityShock,
+    d1Trend: d1.valid ? d1.trend : "UNAVAILABLE",
+    d1Status: d1.valid ? "AVAILABLE_AUXILIARY_ONLY" : "UNAVAILABLE",
     executionStatus: "RESEARCH_ONLY_NOT_TRADE_READY",
-    maxRiskPercent: 2,
-    accountCurrency: "EUR",
-    accountBalanceScenariosEUR: [160, 300, 500],
-    riskBudgetScenariosEUR: [3.2, 6, 10],
-    riskSizingStatus: "PLANNING_ONLY_BROKER_SPEC_AND_COSTS_UNVERIFIED",
     historicalWinProbability: "UNAVAILABLE",
     backtestStatus: "NOT_INDEPENDENTLY_VALIDATED",
     timeframe: "H1 + COMPLETED H4",
@@ -429,6 +454,30 @@ function createSignal(candles, h4Candles, currentPrice) {
   };
 }
 
+async function getLatestDailyCandles(key) {
+  const url = new URL("https://api.twelvedata.com/time_series");
+  url.searchParams.set("symbol", SYMBOL);
+  url.searchParams.set("interval", "1day");
+  url.searchParams.set("outputsize", "120");
+  url.searchParams.set("timezone", "UTC");
+
+  const response = await fetch(url, {
+    headers: { Authorization: `apikey ${key}` }
+  });
+  const body = await response.json();
+  const values = Array.isArray(body.values) ? body.values : body[SYMBOL]?.values;
+
+  if (!response.ok || body.status === "error" || !Array.isArray(values)) {
+    throw new Error(body.message || "D1_DATA_UNAVAILABLE");
+  }
+
+  const candles = normalizeDailyCandles(values);
+  if (candles.length < 50) {
+    throw new Error("D1_HISTORY_INSUFFICIENT");
+  }
+  return candles;
+}
+
 async function getLatestQuote(key) {
   const url = new URL("https://api.twelvedata.com/quote");
   url.searchParams.set("symbol", SYMBOL);
@@ -557,24 +606,28 @@ module.exports = async function handler(req, res) {
 
     const marketDataContinuity = checkRecentMarketDataContinuity(candles, h4Candles);
 
-    let quote;
-
-    try {
-      quote = await getLatestQuote(key);
-    } catch (error) {
-      quote = {
-        status: "error",
-        price: null,
-        freshness: "UNVERIFIED",
-        message: error.message
-      };
-    }
+    const [quoteResult, d1Result] = await Promise.allSettled([
+      getLatestQuote(key),
+      getLatestDailyCandles(key)
+    ]);
+    const quote = quoteResult.status === "fulfilled"
+      ? quoteResult.value
+      : {
+          status: "error",
+          price: null,
+          freshness: "UNVERIFIED",
+          message: quoteResult.reason?.message || "QUOTE_DATA_UNAVAILABLE"
+        };
+    const d1Candles = d1Result.status === "fulfilled" ? d1Result.value : [];
+    const d1DataStatus = d1Result.status === "fulfilled"
+      ? "AVAILABLE_AUXILIARY_ONLY"
+      : (d1Result.reason?.message || "D1_DATA_UNAVAILABLE");
 
     const h1CandleFreshness = checkLatestCompletedH1Freshness(candles);
     const signal = marketDataContinuity.continuous && h1CandleFreshness.fresh
-      ? createSignal(candles, h4Candles, quote.status === "ok" ? quote.price : null)
+      ? createSignal(candles, h4Candles, quote.status === "ok" ? quote.price : null, d1Candles)
       : {
-          ...createSignal(candles, h4Candles, null),
+          ...createSignal(candles, h4Candles, null, d1Candles),
           reason: !marketDataContinuity.continuous
             ? marketDataContinuity.reason
             : h1CandleFreshness.reason,
@@ -599,6 +652,7 @@ module.exports = async function handler(req, res) {
       strategy: {
         h1EMA: "20/50",
         h4EMA: "8/20",
+        d1EMA: "20/50 AUXILIARY_ONLY",
         macd: "12/26/9",
         macdFilter: "HISTOGRAM DIRECTION",
         atr: 14,
@@ -618,6 +672,11 @@ module.exports = async function handler(req, res) {
       },
       h1: analyzeTrend(candles, 20, 50),
       h4: analyzeTrend(h4Candles, 8, 20),
+      d1: {
+        ...analyzeTrend(d1Candles, 20, 50),
+        role: "AUXILIARY_ONLY",
+        dataStatus: d1DataStatus
+      },
       signal,
       executionStatus: "RESEARCH_ONLY_NOT_TRADE_READY",
       warning:
@@ -639,4 +698,4 @@ module.exports = async function handler(req, res) {
 
 
 // Export pure functions for deterministic automated tests. The default export remains the Vercel handler.
-module.exports.__test = { parseTime, normalizeCandles, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, createSignal, getLatestQuote };
+module.exports.__test = { parseTime, normalizeCandles, normalizeDailyCandles, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, createSignal, getLatestDailyCandles, getLatestQuote };
