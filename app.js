@@ -95,7 +95,7 @@ function scheduleSignalExpiry(signal) {
       riskReward: null
     };
     renderSignal(latestSignal);
-    updateStats(latestSignal, true);
+    updateStats(latestSignal, false);
     setNotice("Sinyalin süresi doldu", "Eski AL/SAT sinyali artık aktif değil. Yeni tamamlanmış H1 mumu ve güncel veri bekleniyor.", "bad");
   };
   const remaining = expiry - Date.now();
