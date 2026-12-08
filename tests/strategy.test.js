@@ -297,29 +297,53 @@ test("metrics calculate win rate, profit factor, net R and drawdown deterministi
   assert.equal(metrics.insufficientSample, true);
 });
 
-test("live signal entry and risk levels are based on the latest 1-minute candle close", () => {
+test("signal entry, SL and TP stay fixed for the same completed H1 signal identity", () => {
   const base = Date.UTC(2026, 0, 5, 0, 0, 0);
   const data = Array.from({ length: 500 }, (_, i) =>
     candle(base + i * 3600000, 2000 + i * 0.25, 0.8)
   );
   const h4 = live.aggregateH4(data);
-  const quote = data[data.length - 1].close + 0.1;
-  const signal = live.createSignal(data, h4, quote);
+  const quoteA = data[data.length - 1].close + 0.1;
+  const quoteB = data[data.length - 1].close + 0.2;
+  const signalA = live.createSignal(data, h4, quoteA);
+  const signalB = live.createSignal(data, h4, quoteB);
 
-  assert.equal(signal.status, "BUY");
-  assert.equal(signal.entryReference, "TWELVE_DATA_LAST_1MIN_CANDLE_CLOSE");
-  assert.equal(signal.entry, quote);
-  assert.ok(signal.sl < quote);
-  assert.ok(signal.tp > quote);
-  assert.equal(signal.riskReward, "1:2.0");
-  assert.equal(signal.riskRewardBasis, "GROSS_BEFORE_SPREAD_SLIPPAGE_AND_COMMISSION");
-  assert.equal(signal.historicalWinProbability, "UNAVAILABLE");
-  assert.equal(signal.executionStatus, "RESEARCH_ONLY_NOT_TRADE_READY");
-  assert.equal(signal.d1Trend, "UNAVAILABLE");
-  assert.equal(signal.d1Status, "UNAVAILABLE");
+  assert.equal(signalA.status, "BUY");
+  assert.equal(signalA.entryReference, "LAST_COMPLETED_H1_CLOSE_FIXED_FOR_SIGNAL_ID");
+  assert.equal(signalA.entry, data[data.length - 1].close);
+  assert.equal(signalA.signalId, signalB.signalId);
+  assert.equal(signalA.entry, signalB.entry);
+  assert.equal(signalA.sl, signalB.sl);
+  assert.equal(signalA.tp, signalB.tp);
+  assert.ok(signalA.sl < signalA.entry);
+  assert.ok(signalA.tp > signalA.entry);
+  assert.equal(signalA.riskReward, "1:2.0");
+  assert.equal(signalA.riskRewardBasis, "GROSS_BEFORE_SPREAD_SLIPPAGE_AND_COMMISSION");
+  assert.equal(signalA.historicalWinProbability, "UNAVAILABLE");
+  assert.equal(signalA.executionStatus, "RESEARCH_ONLY_NOT_TRADE_READY");
+  assert.equal(signalA.d1Trend, "UNAVAILABLE");
+  assert.equal(signalA.d1Status, "UNAVAILABLE");
   for (const obsolete of ["maxRiskPercent", "accountCurrency", "accountBalanceScenariosEUR", "riskBudgetScenariosEUR", "riskSizingStatus"]) {
-    assert.equal(Object.hasOwn(signal, obsolete), false);
+    assert.equal(Object.hasOwn(signalA, obsolete), false);
   }
+});
+
+test("expired BUY/SELL signals are converted to WAIT and their trade levels are cleared", () => {
+  const base = Date.UTC(2026, 0, 5, 0, 0, 0);
+  const data = Array.from({ length: 500 }, (_, i) =>
+    candle(base + i * 3600000, 2000 + i * 0.25, 0.8)
+  );
+  const h4 = live.aggregateH4(data);
+  const signal = live.createSignal(data, h4, data[data.length - 1].close + 0.1);
+  const expiry = Date.parse(signal.signalValidUntil);
+
+  assert.equal(live.applySignalExpiry(signal, expiry - 1).status, "BUY");
+  const expired = live.applySignalExpiry(signal, expiry);
+  assert.equal(expired.status, "WAIT");
+  assert.equal(expired.reason, "SIGNAL_EXPIRED");
+  assert.equal(expired.entry, null);
+  assert.equal(expired.sl, null);
+  assert.equal(expired.tp, null);
 });
 
 test("D1 is displayed as auxiliary context and never overrides the H1/H4 signal", () => {
