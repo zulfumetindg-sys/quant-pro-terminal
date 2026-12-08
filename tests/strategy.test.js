@@ -297,6 +297,40 @@ test("metrics calculate win rate, profit factor, net R and drawdown deterministi
   assert.equal(metrics.insufficientSample, true);
 });
 
+test("live signal fails closed when verified round-trip costs are unavailable", () => {
+  const base = Date.UTC(2026, 0, 5, 0, 0, 0);
+  const data = Array.from({ length: 500 }, (_, i) =>
+    candle(base + i * 3600000, 2000 + i * 0.25, 0.8)
+  );
+  const signal = live.createSignal(data, live.aggregateH4(data), data[data.length - 1].close);
+  assert.equal(signal.status, "WAIT");
+  assert.equal(signal.reason, "LIVE_COST_MODEL_UNVERIFIED");
+  assert.equal(signal.minimumNetRiskReward, "1:1.8");
+  assert.equal(signal.netRiskReward, null);
+  assert.equal(signal.sl, undefined);
+  assert.equal(signal.tp, undefined);
+});
+
+test("live signal blocks verified cost assumptions when net risk reward is below 1.8", () => {
+  const base = Date.UTC(2026, 0, 5, 0, 0, 0);
+  const data = Array.from({ length: 500 }, (_, i) =>
+    candle(base + i * 3600000, 2000 + i * 0.25, 0.8)
+  );
+  const excessiveCosts = {
+    verified: true,
+    source: "TEST_FIXTURE_NOT_LIVE_MARKET_DATA",
+    spreadUSD: 20,
+    slippagePerSideUSD: 5,
+    commissionRoundTripUSDPerOz: 2
+  };
+  const signal = live.createSignal(data, live.aggregateH4(data), data[data.length - 1].close, excessiveCosts);
+  assert.equal(signal.status, "WAIT");
+  assert.equal(signal.reason, "NET_RISK_REWARD_BELOW_1_8");
+  assert.ok(signal.netRiskReward < 1.8);
+  assert.equal(signal.sl, undefined);
+  assert.equal(signal.tp, undefined);
+});
+
 test("live signal entry and risk levels are based on the latest 1-minute candle close", () => {
   const base = Date.UTC(2026, 0, 5, 0, 0, 0);
   const data = Array.from({ length: 500 }, (_, i) =>
@@ -304,7 +338,7 @@ test("live signal entry and risk levels are based on the latest 1-minute candle 
   );
   const h4 = live.aggregateH4(data);
   const quote = data[data.length - 1].close + 0.1;
-  const signal = live.createSignal(data, h4, quote);
+  const signal = live.createSignal(data, h4, quote, verifiedTestCostModel);
 
   assert.equal(signal.status, "BUY");
   assert.equal(signal.entryReference, "TWELVE_DATA_LAST_1MIN_CANDLE_CLOSE");
@@ -312,7 +346,9 @@ test("live signal entry and risk levels are based on the latest 1-minute candle 
   assert.ok(signal.sl < quote);
   assert.ok(signal.tp > quote);
   assert.equal(signal.riskReward, "1:2.0");
-  assert.equal(signal.riskRewardBasis, "GROSS_BEFORE_SPREAD_SLIPPAGE_AND_COMMISSION");
+  assert.equal(signal.riskRewardBasis, "GROSS_BEFORE_COSTS");
+  assert.ok(signal.netRiskReward >= 1.8);
+  assert.equal(signal.costModelStatus, "VERIFIED_ASSUMPTIONS");
   assert.equal(signal.historicalWinProbability, "UNAVAILABLE");
   assert.equal(signal.executionStatus, "RESEARCH_ONLY_NOT_TRADE_READY");
 });
@@ -361,8 +397,8 @@ test("live signal identity is stable for one completed H1 setup and changes on t
   const data = Array.from({ length: 500 }, (_, i) =>
     candle(base + i * 3600000, 2000 + i * 0.25, 0.8)
   );
-  const first = live.createSignal(data, live.aggregateH4(data), data[data.length - 1].close);
-  const repeated = live.createSignal(data, live.aggregateH4(data), data[data.length - 1].close + 0.05);
+  const first = live.createSignal(data, live.aggregateH4(data), data[data.length - 1].close, verifiedTestCostModel);
+  const repeated = live.createSignal(data, live.aggregateH4(data), data[data.length - 1].close + 0.05, verifiedTestCostModel);
 
   assert.equal(first.status, "BUY");
   assert.equal(repeated.signalId, first.signalId);
@@ -373,7 +409,7 @@ test("live signal identity is stable for one completed H1 setup and changes on t
     ...data,
     candle(data[data.length - 1].time + 3600000, data[data.length - 1].close + 0.25, 0.8)
   ];
-  const nextSignal = live.createSignal(next, live.aggregateH4(next), next[next.length - 1].close);
+  const nextSignal = live.createSignal(next, live.aggregateH4(next), next[next.length - 1].close, verifiedTestCostModel);
   assert.equal(nextSignal.status, "BUY");
   assert.notEqual(nextSignal.signalId, first.signalId);
 });
@@ -396,7 +432,7 @@ test("live signal and historical engine agree on identical completed H1/H4 data 
   const quote = data[signalIndex + 1].open;
 
   assert.ok(h4Index >= 19);
-  const liveSignal = live.createSignal(liveHistory, liveH4, quote);
+  const liveSignal = live.createSignal(liveHistory, liveH4, quote, verifiedTestCostModel);
   const historicalSignal = backtest.getSignal(
     data, h4, indicators, signalIndex, h4Index
   );
