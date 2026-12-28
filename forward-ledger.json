@@ -3,7 +3,7 @@
   "symbol": "XAUUSD",
   "timeframe": "H1 + COMPLETED H4",
   "startTime": "2026-11-26T20:00:00.000Z",
-  "lastCheckedAt": "2026-12-28T06:52:08.767Z",
+  "lastCheckedAt": "2026-12-28T22:37:57.391Z",
   "lastError": null,
   "checks": [
     {
@@ -5579,6 +5579,102 @@
             "takeProfit": 3581.578912142857,
             "lastPrice": 3605.93231,
             "unrealizedR": 0.55,
+            "status": "OPEN_NOT_COUNTED"
+          }
+        }
+      ]
+    },
+    {
+      "checkedAt": "2026-12-28T22:37:57.391Z",
+      "ok": true,
+      "forwardCandleCount": 770,
+      "warmupComplete": true,
+      "results": [
+        {
+          "slippagePerSideUSD": 0.1,
+          "status": "FORWARD_SAMPLE_30_REACHED",
+          "closedTradeMetrics": {
+            "tradeCount": 32,
+            "winCount": 9,
+            "lossCount": 23,
+            "winRatePercent": 28.13,
+            "profitFactor": 0.774,
+            "netProfitR": -5.23,
+            "maxDrawdownR": 9.21,
+            "averageR": -0.163,
+            "grossWinR": 17.952,
+            "grossLossR": 23.18,
+            "insufficientSample": false
+          },
+          "openTrade": {
+            "open": true,
+            "side": "SELL",
+            "volatilityShock": {
+              "available": true,
+              "ratio": 3.2167,
+              "currentTrueRange": 31.174,
+              "priorAverageTrueRange": 9.6915,
+              "baselinePeriod": 14,
+              "method": "LATEST_H1_TRUE_RANGE_DIVIDED_BY_PRIOR_14_H1_TRUE_RANGE_AVERAGE",
+              "blocking": false
+            },
+            "trendDiagnostics": {
+              "h1EmaSpreadAtr": 0.6035,
+              "h4EmaSpreadPercent": 0.1846,
+              "macdHistogramAtr": 0.3087,
+              "interpretation": "DESCRIPTIVE_SIGNAL_STRENGTH_NOT_A_TRADE_FILTER"
+            },
+            "signalTime": "2026-12-28T05:00:00.000Z",
+            "entryReference": 3615.9931,
+            "entry": 3615.7431,
+            "stopLoss": 3632.7751939285718,
+            "takeProfit": 3581.678912142857,
+            "lastPrice": 3594.29476,
+            "unrealizedR": 1.245,
+            "status": "OPEN_NOT_COUNTED"
+          }
+        },
+        {
+          "slippagePerSideUSD": 0.2,
+          "status": "FORWARD_SAMPLE_30_REACHED",
+          "closedTradeMetrics": {
+            "tradeCount": 32,
+            "winCount": 9,
+            "lossCount": 23,
+            "winRatePercent": 28.13,
+            "profitFactor": 0.766,
+            "netProfitR": -5.46,
+            "maxDrawdownR": 9.43,
+            "averageR": -0.17,
+            "grossWinR": 17.903,
+            "grossLossR": 23.358,
+            "insufficientSample": false
+          },
+          "openTrade": {
+            "open": true,
+            "side": "SELL",
+            "volatilityShock": {
+              "available": true,
+              "ratio": 3.2167,
+              "currentTrueRange": 31.174,
+              "priorAverageTrueRange": 9.6915,
+              "baselinePeriod": 14,
+              "method": "LATEST_H1_TRUE_RANGE_DIVIDED_BY_PRIOR_14_H1_TRUE_RANGE_AVERAGE",
+              "blocking": false
+            },
+            "trendDiagnostics": {
+              "h1EmaSpreadAtr": 0.6035,
+              "h4EmaSpreadPercent": 0.1846,
+              "macdHistogramAtr": 0.3087,
+              "interpretation": "DESCRIPTIVE_SIGNAL_STRENGTH_NOT_A_TRADE_FILTER"
+            },
+            "signalTime": "2026-12-28T05:00:00.000Z",
+            "entryReference": 3615.9931,
+            "entry": 3615.6431000000002,
+            "stopLoss": 3632.675193928572,
+            "takeProfit": 3581.578912142857,
+            "lastPrice": 3594.29476,
+            "unrealizedR": 1.233,
             "status": "OPEN_NOT_COUNTED"
           }
         }
