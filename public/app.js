@@ -27,52 +27,39 @@ function updateStats(signal, dataOnline) {
 function renderSignal(signal) {
   const box = $("goldSignal");
   if (!signal) {
-    box.innerHTML = '<p class="signal-muted">Altın sinyali henüz alınamadı.</p>';
+    box.innerHTML = '<div class="trade-empty">Altın verisi bekleniyor…</div>';
     return;
   }
-
   const side = signal.status || "WAIT";
-  const label = side === "BUY" ? "AL" : side === "SELL" ? "SAT" : "İŞLEM YOK";
+  const label = side === "BUY" ? "AL" : side === "SELL" ? "SAT" : "BEKLE";
+  const direction = side === "BUY" ? "buy" : side === "SELL" ? "sell" : "wait";
   const trend = value => value === "BUY" ? "YUKARI" : value === "SELL" ? "AŞAĞI" : "—";
-
-  let html = '<div class="signal-top"><span class="signal-side ' +
-    (side === "BUY" ? "buy" : side === "SELL" ? "sell" : "wait") +
-    '">' + label + '</span><span class="signal-muted">XAUUSD · H1 + tamamlanmış H4</span></div>';
-
-  html += '<div class="signal-grid">' +
-    '<div><small>Twelve Data son 1 dk mum kapanışı</small><b>' + fmt(signal.currentPrice) + '</b></div>' +
-    '<div><small>Varsayımsal giriş (son 1 dk mum close)</small><b>' + fmt(signal.entry) + '</b></div>' +
-    '<div><small>Stop loss</small><b>' + fmt(signal.sl) + '</b></div>' +
-    '<div><small>Take profit</small><b>' + fmt(signal.tp) + '</b></div>' +
-    '<div><small>Brüt risk / getiri (maliyet öncesi)</small><b>' + esc(signal.riskReward || "—") + '</b></div>' +
-    '<div><small>Son tamamlanmış H1 kapanışına mesafe</small><b>' + (signal.entryDistancePercent == null ? "—" : esc(signal.entryDistancePercent) + "%") + '</b></div>' +
-    '<div><small>Geçmiş kazanma oranı</small><b>' + esc(signal.historicalWinProbability || "UNAVAILABLE") + '</b></div>' +
+  const rr = signal.riskReward || "—";
+  const data = [
+    ["GİRİŞ", fmt(signal.entry)],
+    ["STOP LOSS", fmt(signal.sl)],
+    ["TAKE PROFIT", fmt(signal.tp)]
+  ];
+  let html = '<div class="trade-hero">' +
+    '<div class="trade-direction ' + direction + '">' + label + '</div>' +
+    '<div class="trade-market"><span>XAUUSD · ALTIN</span><strong>' + fmt(signal.currentPrice) + '</strong><small>Son 1 dk mum kapanışı · gerçek bid/ask değil</small></div>' +
+    '</div>';
+  html += '<div class="trade-levels">' + data.map(item =>
+    '<div><small>' + item[0] + '</small><strong>' + item[1] + '</strong></div>'
+  ).join("") + '</div>';
+  html += '<div class="trade-bottom"><span>Risk / Getiri <b>' + esc(rr) + '</b></span><span>H1 / H4 <b>' + trend(signal.h1Trend) + ' / ' + trend(signal.h4Trend) + '</b></span></div>';
+  html += '<div class="trade-warning"><b>ARAŞTIRMA MODU · İŞLEM ONAYI DEĞİL</b><span>Bağımsız ileri test ve gerçek işlem maliyetleri doğrulanmadı. Uygulama emir göndermez.</span></div>';
+  html += '<details class="signal-more"><summary>Teknik detaylar</summary><div class="signal-grid">' +
+    '<div><small>Brüt R:R</small><b>' + esc(rr) + '</b></div>' +
+    '<div><small>H1 kapanışına mesafe</small><b>' + (signal.entryDistancePercent == null ? "—" : esc(signal.entryDistancePercent) + "%") + '</b></div>' +
+    '<div><small>Geçmiş kazanma oranı</small><b>UNAVAILABLE</b></div>' +
     '<div><small>H1 / H4 trendi</small><b>' + trend(signal.h1Trend) + ' / ' + trend(signal.h4Trend) + '</b></div>' +
-    '<div><small>Son H1 volatilite / önceki 14 H1 ortalaması</small><b>' +
-      (signal.volatilityShock && signal.volatilityShock.available ? Number(signal.volatilityShock.ratio).toFixed(2) + 'x' : 'VERİ YOK') +
-    '</b></div>' +
-    '</div>' +
-    '<p class="signal-muted">Volatilite ölçümü yalnızca tanısaldır; doğrulanmış eşik bulunmadığı için tek başına AL/SAT kararını engellemez.</p>';
-
-  html += '<p class="signal-muted">' + esc(signal.reason || signal.entryModelWarning || "Sinyal koşulları kontrol edildi.") + '</p>' +
-    '<p class="risk-note">RESEARCH_ONLY_NOT_TRADE_READY · Bu sistem emir göndermez. Bağımsız ileri test tamamlanmadığı için kazanma olasılığı üretilmez.</p>';
-  html += '<p class="risk-note">H4 mumları UTC 00:00 / 04:00 / 08:00 / 12:00 / 16:00 / 20:00 sınırlarında oluşturulur. XM MT5 sunucu saatiyle H4 hizalaması doğrulanmadı; XM grafiğiyle aynı H4 trendi varsayma.</p>' +
-    '<p class="risk-note">Geri testte giriş mesafesi sonraki H1 açılışıyla yaklaşık modellenir; canlı panelde son 1 dakikalık mum kapanışı kullanılır. Bu nedenle canlı ve tarihsel giriş koşulları birebir aynı değildir.</p>';
-
-
-  if (signal.signalId && signal.signalValidUntil) {
-    const validUntil = new Date(signal.signalValidUntil);
-    const validText = Number.isFinite(validUntil.getTime())
-      ? validUntil.toLocaleString("tr-TR")
-      : "DOĞRULANAMADI";
-    html += '<p class="signal-muted">Sinyal kimliği: ' + esc(signal.signalId) +
-      ' · Geçerlilik bitişi: ' + esc(validText) +
-      ' · Aynı H1 mumunda yeni sinyal değildir.</p>';
-  }
-
+    '<div><small>Volatilite</small><b>' + (signal.volatilityShock && signal.volatilityShock.available ? Number(signal.volatilityShock.ratio).toFixed(2) + "x" : "VERİ YOK") + '</b></div>' +
+    '</div><p class="signal-muted">' + esc(signal.reason || "Sinyal koşulları kontrol edildi.") + '</p>' +
+    '<p class="risk-note">H4 mumları UTC sınırlarıyla hesaplanır; XM MT5 sunucu saatiyle hizalama doğrulanmamıştır. Giriş son 1 dakikalık mum close değeridir; spread, kayma ve komisyon dahil değildir.</p>' +
+    '<p class="signal-muted">Sinyal kimliği: ' + esc(signal.signalId || "—") + '</p></details>';
   box.innerHTML = html;
 }
-
 async function fetchWithTimeout(url, options = {}, timeoutMs = 30000) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
