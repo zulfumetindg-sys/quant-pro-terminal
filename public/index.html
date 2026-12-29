@@ -104,16 +104,16 @@
 
     <section class="risk-panel" id="risk-panel">
       <div class="section-head compact">
-        <div><div class="eyebrow">RISK MANAGEMENT</div><h2>Altın risk ayarları</h2></div>
-        <span class="pill blue">ARAŞTIRMA</span>
+        <div><div class="eyebrow">RISK MANAGEMENT</div><h2>Altın risk kuralları</h2></div>
+        <span class="pill blue">MASA KURALI</span>
       </div>
       <div class="risk-grid">
-        <div><span>Örnek hesap</span><strong>1.000 USD</strong></div>
-        <div><span>İşlem başı azami risk</span><strong>%0,5</strong></div>
-        <div><span>Minimum R:R</span><strong>1 : 1,8</strong></div>
-        <div><span>Zaman dilimi</span><strong>H1 + H4</strong></div>
+        <div><span>İşlem başına azami risk</span><strong>%1</strong></div>
+        <div><span>Günlük toplam zarar sınırı</span><strong>%3</strong></div>
+        <div><span>Günlük sınır aşılırsa</span><strong>MASA DURUR</strong></div>
+        <div><span>Emir gönderimi</span><strong>KAPALI</strong></div>
       </div>
-      <p class="risk-note">Başlangıç risk ayarlarıdır; emir gönderilmez. Lot hesabı ve gerçek piyasa maliyetleri doğrulanmamıştır; %0,5 yalnızca araştırma amaçlı risk referansıdır.</p>
+      <p class="risk-note">Risk kuralları öneri denetimi içindir. Bu uygulama MT5'e bağlanmaz, emir göndermez ve gerçek hesap bakiyesinden otomatik risk/lot hesabı yapmaz. Veri veya işlem maliyeti doğrulanmadığında Risk botu RED verir.</p>
     </section>
 
     <section class="journal-panel" id="manual-journal">
