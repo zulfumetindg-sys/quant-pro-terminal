@@ -110,6 +110,8 @@ async function loadSignal(force = false) {
     }
 
     latestSignal = payload.signal || null;
+    window.QUANT_LAST_PAYLOAD = payload;
+    window.dispatchEvent(new CustomEvent("quant:signal", { detail: payload }));
     renderSignal(latestSignal);
     renderManualJournal();
     const online = payload.quote && payload.quote.status === "ok";
