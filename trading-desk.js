@@ -68,67 +68,100 @@
     latestPayload = payload || latestPayload;
     latest = latestPayload && latestPayload.signal;
     if (!latest) {
-      card("scanner", "VERİ BEKLENİYOR", "Önce XAUUSD piyasa verisini yenile.");
-      card("news", "KAYNAK BEKLENİYOR", "Haber taraması için dış kaynak bağlantısı gerekli.");
-      card("entry", "İŞLEM YOK", "Teknik sinyal mevcut değil.");
-      card("skeptic", "BEKLE", "Fiyat veya mum verisi doğrulanmadı.");
-      card("risk", "RED", "Doğrulanmış işlem planı yok.");
+      card("scanner", "BLOKE · VERİ YOK", "XAUUSD piyasa verisi bulunmadı. Sonraki botlara onay verilmedi.");
+      card("news", "BEKLE · TARAMA YOK", "Tarayıcıdan geçerli bir hareket gelmediği için Haberci yalnızca haber akışını gösterebilir; nedensellik onayı veremez.");
+      card("entry", "İŞLEM YOK", "Tarayıcı ve Haberci onayı olmadan işlem planı üretilemez.");
+      card("skeptic", "BEKLE", "Önceki aşamalardan onay gelmedi.");
+      card("risk", "RED", "Zincirin önceki aşamaları tamamlanmadı.");
+      currentDecision = null;
+      set("deskFinalDecision", "RED · İŞLEM YOK");
+      set("deskFinalReason", "Tarayıcıdan başlayarak zorunlu teyit zinciri tamamlanmadı.");
       return;
     }
 
+    // 1) TARAYICI: gerçek hacim oranı olmadan zincir ilerlemez.
     const vol = latestPayload.volumeScan || null;
-    if (vol && vol.available && Number(vol.ratio) >= 2) {
-      card("scanner", "HAREKET BULUNDU", "Son tamamlanmış H1 hacmi 30 günlük ortalamanın " + Number(vol.ratio).toFixed(2) + " katı.");
+    const scannerPass = !!(vol && vol.available && Number(vol.ratio) >= 2);
+    if (scannerPass) {
+      card("scanner", "ONAY · 2x+", "Son tamamlanmış H1 hacmi 30 günlük ortalamanın " + Number(vol.ratio).toFixed(2) + " katı. Haberciye inceleme isteği gönderildi.");
     } else if (vol && vol.available) {
-      card("scanner", "EŞİK ALTINDA", "Hacim oranı " + Number(vol.ratio).toFixed(2) + "x; 2,00x eşiğini geçmedi.");
+      card("scanner", "RED · EŞİK ALTI", "Hacim " + Number(vol.ratio).toFixed(2) + "x; gerekli eşik 2,00x. Zincir burada durur.");
     } else {
-      card("scanner", "HACİM VERİSİ YOK", "Twelve Data XAUUSD mumlarında kullanılabilir hacim yok; sonuç üretilmedi.");
+      card("scanner", "RED · HACİM VERİSİ YOK", "XAUUSD sağlayıcısı karşılaştırılabilir hacim sunmuyor. Hacim teyidi üretilemedi; zincir burada durur.");
     }
 
+    // 2) HABERCİ: başlıklar tek başına fiyat hareketinin sebebini kanıtlamaz.
     loadNews();
-    const side = latest.status === "BUY" || latest.status === "SELL" ? latest.status : "WAIT";
-    if (side === "WAIT") {
-      card("entry", "İŞLEM YOK", "Teknik motor: " + (latest.reason || "koşullar tamamlanmadı") + ".");
+    const newsNote = ($("deskNewsNote")?.value || "").trim();
+    const newsVerified = /^https?:\/\/\S+/i.test(newsNote) && newsNote.length > 30;
+    const newsPass = scannerPass && newsVerified;
+    if (!scannerPass) {
+      card("news", "BEKLE · TARAMA ONAYSIZ", "Tarayıcı 2x hacim teyidi vermedi. Haber başlıkları gösterilir ancak olayın bu harekete sebep olduğu onaylanmaz.");
+    } else if (newsPass) {
+      card("news", "KULLANICI KAYNAĞI EKLEDİ", "Kaynak bağlantılı not girildi. İçeriğin doğruluğu otomatik teyit edilmedi; fiyatla nedensellik hâlâ kesin değil.");
     } else {
-      card("entry", label(side), "Giriş " + price(latest.entry) + " · TP " + price(latest.tp) + " · SL " + price(latest.sl) + " · brüt R:R " + (latest.riskReward || "—") + ".");
+      card("news", "BEKLE · KAYNAK EKSİK", "Son 24 saat haber/X notu ve kaynak bağlantısı girilmedi. Emin değilim.");
     }
 
+    // 3) GİRİŞ-ÇIKIŞ: teknik sinyal yalnızca aday plandır; üst aşamalar onaysızsa bloke edilir.
+    const side = latest.status === "BUY" || latest.status === "SELL" ? latest.status : "WAIT";
     const quoteOk = latestPayload.quote && latestPayload.quote.status === "ok";
     const marketOk = latestPayload.marketDataContinuity && latestPayload.marketDataContinuity.continuous;
     const h1h4 = latest.h1Trend && latest.h4Trend && latest.h1Trend === latest.h4Trend;
-    const newsNote = $("deskNewsNote").value.trim();
-    const newsVerified = /https?:\/\/\S+/i.test(newsNote);
+    const technicalPass = side !== "WAIT" && quoteOk && marketOk && h1h4;
+    const entryPass = scannerPass && newsPass && technicalPass;
+    if (side === "WAIT") {
+      card("entry", "İŞLEM YOK", "Teknik motor AL/SAT koşulu üretmedi.");
+    } else if (!entryPass) {
+      const reasons = [];
+      if (!scannerPass) reasons.push("Tarayıcı onayı yok");
+      if (!newsPass) reasons.push("Haberci teyidi yok");
+      if (!technicalPass) reasons.push("teknik veri/yön teyidi eksik");
+      card("entry", "BLOKE · ADAY " + label(side), "Teknik aday: giriş " + price(latest.entry) + " · TP " + price(latest.tp) + " · SL " + price(latest.sl) + ". Onay eksikleri: " + reasons.join("; ") + ".");
+    } else {
+      card("entry", "ÖN PLAN · " + label(side), "Giriş " + price(latest.entry) + " · TP " + price(latest.tp) + " · SL " + price(latest.sl) + " · brüt R:R " + (latest.riskReward || "—") + ". Şüpheci kontrolüne gönderildi.");
+    }
+
+    // 4) ŞÜPHECİ: her aşamayı bağımsız sorgular; bir eksik bile varsa BEKLE.
     const objections = [];
+    if (!scannerPass) objections.push("Tarayıcı 2x hacim teyidi vermedi");
+    if (!newsPass) objections.push("Haberci kaynaklı teyit eksik; başlıklar neden-sonuç kanıtı değil");
     if (!quoteOk) objections.push("fiyat zaman damgası doğrulanmadı");
     if (!marketOk) objections.push("mum veri sürekliliği doğrulanmadı");
     if (!h1h4) objections.push("H1/H4 yön uyumu yok");
-    if (!newsVerified) objections.push("kaynak bağlantısı içeren haber/X notu doğrulanmadı");
-    if (latest.executionStatus === "RESEARCH_ONLY_NOT_TRADE_READY") objections.push("sistem henüz bağımsız ileri test ve işlem maliyeti doğrulamasını tamamlamadı");
-    const skeptic = side === "WAIT" ? "BEKLE" : objections.length ? "BEKLE" : "AL";
-    card("skeptic", skeptic, objections.length ? "Karşı tez: " + objections.join("; ") + "." : "Temel veri kontrolleri geçti; yine de manuel inceleme gerekli.");
+    if (latest.executionStatus === "RESEARCH_ONLY_NOT_TRADE_READY") objections.push("bağımsız ileri test ve işlem maliyeti doğrulaması tamamlanmadı");
+    const skepticPass = entryPass && objections.length === 0;
+    const skeptic = side === "WAIT" ? "BEKLE" : skepticPass ? "GEÇ" : "BEKLE";
+    card("skeptic", skeptic, objections.length ? "Karşı tez: " + objections.join("; ") + "." : "Önceki dört aşama geçti. Yine de gerçek emir öncesi manuel kontrol gerekir.");
 
-    const dailyLoss = Math.max(0, Number($("deskDailyLoss").value || 0));
-    const riskStatus = dailyLoss >= 3 ? "RED" : "RED";
-    const riskReason = dailyLoss >= 3
-      ? "Günlük zarar " + dailyLoss.toFixed(2) + "%; %3 sınırına ulaşıldı veya aşıldı."
-      : "Tek işlem riski %1 ile sınırlandırıldı; ancak veri/maliyet/bağımsız doğrulama eksikleri nedeniyle emir planı onaylanmadı.";
+    // 5) RİSK: kayıp limiti ve doğrulanmamış yürütme koşulları son kapıdır.
+    const dailyLoss = Math.max(0, Number($("deskDailyLoss")?.value || 0));
+    const dailyHalt = dailyLoss >= 3;
+    const tradeReady = latest.executionStatus !== "RESEARCH_ONLY_NOT_TRADE_READY";
+    const riskPass = skepticPass && !dailyHalt && tradeReady;
+    const riskStatus = riskPass ? "KONTROL GEÇTİ" : "RED";
+    let riskReason = dailyHalt
+      ? "Günlük zarar " + dailyLoss.toFixed(2) + "%; %3 sınırına ulaşıldı/aşıldı. Masa durur."
+      : !skepticPass
+        ? "Şüpheci onayı yok veya önceki botlardan biri teyit vermedi. İşlem reddedildi."
+        : !tradeReady
+          ? "Sistem RESEARCH_ONLY_NOT_TRADE_READY. Bağımsız ileri test ve maliyet doğrulaması yok."
+          : "Risk sınırı kontrol edildi; emir yine de bu uygulamadan gönderilmez.";
     card("risk", riskStatus, riskReason);
 
+    // 6) GÜNLÜKÇÜ: yalnızca zincirin tamamı ve nihai karar kayda alınır.
     currentDecision = {
-      date: new Date().toISOString(),
-      asset: "XAUUSD",
-      proposal: label(side),
-      skeptic,
-      outcome: "BEKLİYOR",
+      date: new Date().toISOString(), asset: "XAUUSD",
+      proposal: label(side), skeptic, outcome: "BEKLİYOR",
       signalId: latest.signalId || null,
-      entry: latest.entry ?? null,
-      tp: latest.tp ?? null,
-      sl: latest.sl ?? null,
-      risk: 1,
-      dailyLoss
+      entry: latest.entry ?? null, tp: latest.tp ?? null, sl: latest.sl ?? null,
+      scanner: scannerPass ? "ONAY" : "RED",
+      news: newsPass ? "KAYNAK NOTU VAR" : "BEKLE",
+      entryGate: entryPass ? "ONAY" : "BLOKE",
+      risk: riskStatus, dailyLoss
     };
-    set("deskFinalDecision", riskStatus === "RED" ? "RED · İŞLEM YOK" : skeptic);
-    set("deskFinalReason", "Risk botu son kontrolü yaptı. Bu sürüm emir göndermez; RED durumunda işlem planı onaylanmaz.");
+    set("deskFinalDecision", riskPass ? skeptic + " · EMİR YOK" : "RED · İŞLEM YOK");
+    set("deskFinalReason", riskReason + " Günlükçü kararı kayda hazır.");
   }
 
   function logDecision() {
