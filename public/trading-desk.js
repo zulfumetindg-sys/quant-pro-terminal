@@ -148,6 +148,20 @@
     set("deskLogStatus", "Karar cihaz günlüğüne kaydedildi.");
   }
 
+  function markLatestOutcome(outcome) {
+    const rows = readLog();
+    const row = [...rows].reverse().find(item => item.outcome === "BEKLİYOR");
+    if (!row) {
+      set("deskLogStatus", "Sonucu bekleyen kayıt bulunamadı.");
+      return;
+    }
+    row.outcome = outcome;
+    writeLog(rows);
+    renderJournal();
+    weeklySummary();
+    set("deskLogStatus", "Son öneri sonucu kaydedildi: " + outcome);
+  }
+
   function weeklySummary() {
     const now = Date.now();
     const week = readLog().filter(row => now - Date.parse(row.date) <= 7 * 86400000);
@@ -171,6 +185,8 @@
   $("deskRunBtn")?.addEventListener("click", () => { runDesk(latestPayload); loadNews(true); });
   $("deskLogBtn")?.addEventListener("click", logDecision);
   $("deskWeeklyBtn")?.addEventListener("click", weeklySummary);
+  $("deskOutcomeCorrectBtn")?.addEventListener("click", () => markLatestOutcome("DOĞRU"));
+  $("deskOutcomeWrongBtn")?.addEventListener("click", () => markLatestOutcome("YANLIŞ"));
   $("deskSourcesBtn")?.addEventListener("click", openSearches);
   renderJournal();
   set("deskFinalDecision", "VERİ BEKLENİYOR");
