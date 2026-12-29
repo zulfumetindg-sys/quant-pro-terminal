@@ -32,7 +32,8 @@ function normalizeCandles(values) {
       open: Number(raw.open),
       high: Number(raw.high),
       low: Number(raw.low),
-      close: Number(raw.close)
+      close: Number(raw.close),
+      volume: Number(raw.volume)
     };
 
     const validPrices = [candle.open, candle.high, candle.low, candle.close]
@@ -53,6 +54,39 @@ function normalizeCandles(values) {
   }
 
   return [...byTime.values()].sort((a, b) => a.time - b.time);
+}
+
+function calculateVolumeScan(candles) {
+  if (!Array.isArray(candles) || candles.length < 2) {
+    return { available: false, reason: "VOLUME_HISTORY_UNAVAILABLE", threshold: 2 };
+  }
+  const latest = candles[candles.length - 1];
+  const cutoff = latest.time - 30 * 24 * 3600000;
+  const baseline = candles.filter(c => c.time >= cutoff && c.time < latest.time);
+  if (baseline.length < 200 || baseline[0].time > cutoff + 48 * 3600000) {
+    return { available: false, reason: "30_DAY_VOLUME_HISTORY_INSUFFICIENT", baselineCandles: baseline.length, threshold: 2 };
+  }
+  if (!Number.isFinite(latest.volume) || latest.volume < 0 ||
+      baseline.some(c => !Number.isFinite(c.volume) || c.volume < 0)) {
+    return { available: false, reason: "PROVIDER_VOLUME_MISSING_OR_INVALID", baselineCandles: baseline.length, threshold: 2 };
+  }
+  const average = baseline.reduce((sum, c) => sum + c.volume, 0) / baseline.length;
+  if (!Number.isFinite(average) || average <= 0) {
+    return { available: false, reason: "30_DAY_AVERAGE_VOLUME_ZERO", baselineCandles: baseline.length, threshold: 2 };
+  }
+  const ratio = latest.volume / average;
+  return {
+    available: true,
+    timeframe: "H1",
+    latestCompletedH1Volume: latest.volume,
+    average30CalendarDayH1Volume: Number(average.toFixed(4)),
+    ratio: Number(ratio.toFixed(4)),
+    baselineCandles: baseline.length,
+    threshold: 2,
+    exceeded: ratio >= 2,
+    candleTime: latest.datetime,
+    source: "TWELVE_DATA_H1_CANDLE_VOLUME"
+  };
 }
 
 function checkLatestCompletedH1Freshness(candles, now = Date.now(), maxAgeMs = 3600000) {
@@ -594,6 +628,7 @@ module.exports = async function handler(req, res) {
       timeframe: "H1 + COMPLETED H4",
       candleCount: candles.length,
       completedH4Count: h4Candles.length,
+      volumeScan: calculateVolumeScan(candles),
       firstCandle: candles[0].datetime,
       lastCandle: candles[candles.length - 1].datetime,
       strategy: {
@@ -639,4 +674,4 @@ module.exports = async function handler(req, res) {
 
 
 // Export pure functions for deterministic automated tests. The default export remains the Vercel handler.
-module.exports.__test = { parseTime, normalizeCandles, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, createSignal, getLatestQuote };
+module.exports.__test = { parseTime, normalizeCandles, calculateVolumeScan, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, createSignal, getLatestQuote };
