@@ -5,6 +5,7 @@
   let latest = null;
   let latestPayload = null;
   let currentDecision = null;
+  let newsLoadedAt = 0;
 
   const readLog = () => {
     try {
@@ -36,6 +37,33 @@
     ).join("") : '<p class="desk-muted">Henüz karar kaydı yok.</p>';
   }
 
+  async function loadNews(force = false) {
+    if (!force && Date.now() - newsLoadedAt < 5 * 60 * 1000) return;
+    const feed = $("deskNewsFeed");
+    if (feed) feed.textContent = "Son 24 saat haber başlıkları aranıyor…";
+    card("news", "TARANIYOR", "Google News RSS · son 24 saat");
+    try {
+      const response = await fetch("/api/news", { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok || !data.ok) throw new Error(data.error || "NEWS_FEED_UNAVAILABLE");
+      newsLoadedAt = Date.now();
+      if (!data.items.length) {
+        card("news", "HABER BULUNAMADI", "Son 24 saatte eşleşen başlık dönmedi; emin değilim.");
+        if (feed) feed.textContent = "Son 24 saatte eşleşen haber başlığı bulunamadı.";
+        return;
+      }
+      card("news", "HABERLER ALINDI", data.items.length + " başlık · fiyatla nedensel bağ doğrulanmadı; emin değilim.");
+      if (feed) feed.innerHTML = data.items.slice(0, 5).map(item =>
+        '<a class="desk-news-link" href="' + esc(item.link) + '" target="_blank" rel="noopener noreferrer">' +
+        esc(item.title) + '</a><small>' + esc(item.source || "Kaynak") + ' · ' +
+        esc(new Date(item.publishedAt).toLocaleString("tr-TR")) + '</small>'
+      ).join("");
+    } catch (error) {
+      card("news", "KAYNAK HATASI", "Haber akışı alınamadı: " + error.message);
+      if (feed) feed.textContent = "Haber akışı şu anda alınamadı.";
+    }
+  }
+
   function runDesk(payload) {
     latestPayload = payload || latestPayload;
     latest = latestPayload && latestPayload.signal;
@@ -57,7 +85,7 @@
       card("scanner", "HACİM VERİSİ YOK", "Twelve Data XAUUSD mumlarında kullanılabilir hacim yok; sonuç üretilmedi.");
     }
 
-    card("news", "OTOMATİK DOĞRULAMA YOK", "X API / haber sağlayıcı bağlantısı yok. Aşağıdaki kaynakları açıp doğrulanmış not ekle.");
+    loadNews();
     const side = latest.status === "BUY" || latest.status === "SELL" ? latest.status : "WAIT";
     if (side === "WAIT") {
       card("entry", "İŞLEM YOK", "Teknik motor: " + (latest.reason || "koşullar tamamlanmadı") + ".");
@@ -116,6 +144,7 @@
     rows.push(currentDecision);
     writeLog(rows);
     renderJournal();
+  loadNews();
     set("deskLogStatus", "Karar cihaz günlüğüne kaydedildi.");
   }
 
@@ -139,7 +168,7 @@
     latest = latestPayload.signal || null;
     runDesk(latestPayload);
   });
-  $("deskRunBtn")?.addEventListener("click", () => runDesk(latestPayload));
+  $("deskRunBtn")?.addEventListener("click", () => { runDesk(latestPayload); loadNews(true); });
   $("deskLogBtn")?.addEventListener("click", logDecision);
   $("deskWeeklyBtn")?.addEventListener("click", weeklySummary);
   $("deskSourcesBtn")?.addEventListener("click", openSearches);
