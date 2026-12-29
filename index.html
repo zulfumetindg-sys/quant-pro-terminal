@@ -8,6 +8,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css?v=0.8.14">
+  <link rel="stylesheet" href="trading-desk.css?v=1.0.0">
   <title>QUANT PRO · XAUUSD</title>
 </head>
 <body>
@@ -72,6 +73,36 @@
       </div>
     </section>
 
+
+    <section class="desk-panel" id="trading-desk">
+      <div class="section-head compact">
+        <div><div class="eyebrow">SIX-ROLE WORKFLOW</div><h2>GOLD TRADING DESK</h2></div>
+        <span class="pill blue">XAUUSD ONLY</span>
+      </div>
+      <p class="desk-intro">Altı rol aynı XAUUSD verisini sırayla inceler. Bu panel analiz ve kayıt içindir; MT5'e bağlanmaz ve emir göndermez.</p>
+      <div class="desk-grid">
+        <article class="desk-agent"><div class="desk-agent-head"><h3>01 · TARAYICI</h3><span class="desk-agent-state" id="desk-scanner-state">BEKLENİYOR</span></div><p id="desk-scanner-detail">Son tamamlanmış H1 hacmi 30 günlük ortalamayla karşılaştırılır. 2x eşiği aranır.</p></article>
+        <article class="desk-agent"><div class="desk-agent-head"><h3>02 · HABERCİ</h3><span class="desk-agent-state" id="desk-news-state">KAYNAK BEKLENİYOR</span></div><p id="desk-news-detail">X ve haber akışına otomatik erişim henüz yapılandırılmadı.</p><textarea class="desk-news-note" id="deskNewsNote" placeholder="Doğruladığın son 24 saat haberini ve kaynağını buraya ekle."></textarea></article>
+        <article class="desk-agent"><div class="desk-agent-head"><h3>03 · GİRİŞ-ÇIKIŞ</h3><span class="desk-agent-state" id="desk-entry-state">BEKLENİYOR</span></div><p id="desk-entry-detail">Teknik motorun giriş, TP ve SL seviyeleri.</p></article>
+        <article class="desk-agent"><div class="desk-agent-head"><h3>04 · ŞÜPHECİ</h3><span class="desk-agent-state" id="desk-skeptic-state">BEKLENİYOR</span></div><p id="desk-skeptic-detail">Karşı senaryo, eksik bilgi ve risk kontrolü.</p></article>
+        <article class="desk-agent"><div class="desk-agent-head"><h3>05 · RİSK</h3><span class="desk-agent-state" id="desk-risk-state">BEKLENİYOR</span></div><p id="desk-risk-detail">İşlem başına %1, günlük azami zarar %3.</p></article>
+        <article class="desk-agent"><div class="desk-agent-head"><h3>06 · GÜNLÜKÇÜ</h3><span class="desk-agent-state">KAYIT</span></div><p>Kararları tarih, varlık, öneri ve Şüpheci sonucu ile cihazda saklar.</p></article>
+      </div>
+      <div class="desk-controls">
+        <div><label for="deskDailyLoss">Bugünkü toplam zarar (%)</label><input id="deskDailyLoss" type="number" min="0" max="100" step="0.1" value="0" inputmode="decimal"></div>
+        <button class="connect-btn" id="deskRunBtn">Altı botu çalıştır</button>
+      </div>
+      <div class="desk-actions">
+        <button class="connect-btn" id="deskSourcesBtn">Haber ve X kaynaklarını aç</button>
+        <button class="connect-btn" id="deskLogBtn">Kararı günlüğe kaydet</button>
+        <button class="connect-btn" id="deskWeeklyBtn">Haftalık özeti göster</button>
+      </div>
+      <div class="desk-final"><strong id="deskFinalDecision">VERİ BEKLENİYOR</strong><p id="deskFinalReason">Piyasa verisi bekleniyor.</p></div>
+      <p class="desk-muted" id="deskLogStatus">Günlük kayıtları bu cihazın tarayıcısında saklanır.</p>
+      <p class="desk-muted" id="deskWeeklySummary"></p>
+      <div class="desk-log"><h3>Karar günlüğü</h3><div id="deskJournalRows"><p class="desk-muted">Henüz karar kaydı yok.</p></div></div>
+    </section>
+
     <section class="risk-panel" id="risk-panel">
       <div class="section-head compact">
         <div><div class="eyebrow">RISK MANAGEMENT</div><h2>Altın risk ayarları</h2></div>
@@ -133,5 +164,6 @@
 
   <script src="forward-archive.js?v=0.8.20"></script>
   <script src="app.js?v=0.8.20"></script>
+  <script src="trading-desk.js?v=1.0.0"></script>
 </body>
 </html>
