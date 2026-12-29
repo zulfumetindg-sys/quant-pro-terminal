@@ -69,11 +69,12 @@
     const marketOk = latestPayload.marketDataContinuity && latestPayload.marketDataContinuity.continuous;
     const h1h4 = latest.h1Trend && latest.h4Trend && latest.h1Trend === latest.h4Trend;
     const newsNote = $("deskNewsNote").value.trim();
+    const newsVerified = /https?:\/\/\S+/i.test(newsNote);
     const objections = [];
     if (!quoteOk) objections.push("fiyat zaman damgası doğrulanmadı");
     if (!marketOk) objections.push("mum veri sürekliliği doğrulanmadı");
     if (!h1h4) objections.push("H1/H4 yön uyumu yok");
-    if (!newsNote) objections.push("haber/X gündemi doğrulanmadı");
+    if (!newsVerified) objections.push("kaynak bağlantısı içeren haber/X notu doğrulanmadı");
     if (latest.executionStatus === "RESEARCH_ONLY_NOT_TRADE_READY") objections.push("sistem henüz bağımsız ileri test ve işlem maliyeti doğrulamasını tamamlamadı");
     const skeptic = side === "WAIT" ? "BEKLE" : objections.length ? "BEKLE" : "AL";
     card("skeptic", skeptic, objections.length ? "Karşı tez: " + objections.join("; ") + "." : "Temel veri kontrolleri geçti; yine de manuel inceleme gerekli.");
