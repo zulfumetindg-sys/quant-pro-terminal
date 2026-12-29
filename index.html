@@ -7,8 +7,8 @@
   <meta name="description" content="QUANT PRO yalnızca XAUUSD altın analiz ve sinyal terminali">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=0.8.14">
-  <link rel="stylesheet" href="trading-desk.css?v=1.0.0">
+  <link rel="stylesheet" href="styles.css?v=0.9.0">
+  <link rel="stylesheet" href="trading-desk.css?v=1.1.0">
   <title>QUANT PRO · XAUUSD</title>
 </head>
 <body>
@@ -40,7 +40,7 @@
       <div><strong id="connectionTitle">Altın verisi bekleniyor</strong><p id="connectionText">Yalnızca XAUUSD sorgulanır. API kotasını korumak için yenileme istekleri arasında en az 60 saniye bulunur.</p></div>
     </section>
 
-    <section class="stats-grid">
+    <section class="stats-grid" aria-hidden="true">
       <article class="stat-card"><span>İZLENEN ENSTRÜMAN</span><strong>01</strong><small>XAUUSD · ALTIN</small></article>
       <article class="stat-card"><span>AKTİF SİNYAL</span><strong id="activeCount">0</strong><small id="activeDetail">Sinyal koşulları bekleniyor</small></article>
       <article class="stat-card"><span>VERİ DURUMU</span><strong class="status-text" id="dataStatus">BEKLENİYOR</strong><small id="dataDetail">Altın verisi bekleniyor</small></article>
@@ -53,6 +53,7 @@
       </div>
       <div id="goldSignal" class="signal-content"><p class="signal-muted">Tamamlanmış H1 ve H4 verileri yükleniyor…</p></div>
       <p id="signalMeta" class="signal-muted">Twelve Data bağlantısı bekleniyor.</p>
+      <details class="advanced-tools"><summary>Teknik açıklama ve testler</summary>
       <div class="backtest-tools">
         <button class="connect-btn" id="aiAnalyzeBtn">Ücretsiz teknik açıklamayı göster</button>
         <div id="aiAnalysisResults" class="backtest-results ai-results">Ücretsiz, kural tabanlı açıklama. Harici API veya ücret gerektirmez; AL / SAT / İŞLEM YOK kararını değiştirmez.</div>
@@ -70,11 +71,11 @@
           <input id="forwardArchiveImportFile" type="file" accept="application/json,.json" hidden>
         </div>
         <div id="forwardArchiveStatus" class="journal-status">İleri test arşivi manuel işlem günlüğünden ayrıdır.</div>
-      </div>
+      </div></details>
     </section>
 
 
-    <section class="desk-panel" id="trading-desk">
+    <details class="advanced-section"><summary>Analiz masası · 6 rolün kontrolü</summary><section class="desk-panel" id="trading-desk">
       <div class="section-head compact">
         <div><div class="eyebrow">SIX-ROLE WORKFLOW</div><h2>GOLD TRADING DESK</h2></div>
         <span class="pill blue">XAUUSD ONLY</span>
@@ -103,9 +104,9 @@
       <p class="desk-muted" id="deskLogStatus">Günlük kayıtları bu cihazın tarayıcısında saklanır.</p>
       <p class="desk-muted" id="deskWeeklySummary"></p>
       <div class="desk-log"><h3>Karar günlüğü</h3><div id="deskJournalRows"><p class="desk-muted">Henüz karar kaydı yok.</p></div></div>
-    </section>
+    </section></details>
 
-    <section class="risk-panel" id="risk-panel">
+    <details class="advanced-section"><summary>Risk kuralları</summary><section class="risk-panel" id="risk-panel">
       <div class="section-head compact">
         <div><div class="eyebrow">RISK MANAGEMENT</div><h2>Altın risk kuralları</h2></div>
         <span class="pill blue">MASA KURALI</span>
@@ -117,9 +118,9 @@
         <div><span>Emir gönderimi</span><strong>KAPALI</strong></div>
       </div>
       <p class="risk-note">Risk kuralları öneri denetimi içindir. Bu uygulama MT5'e bağlanmaz, emir göndermez ve gerçek hesap bakiyesinden otomatik risk/lot hesabı yapmaz. Veri veya işlem maliyeti doğrulanmadığında Risk botu RED verir.</p>
-    </section>
+    </section></details>
 
-    <section class="journal-panel" id="manual-journal">
+    <details class="advanced-section"><summary>Manuel işlem günlüğü</summary><section class="journal-panel" id="manual-journal">
       <div class="section-head compact">
         <div><div class="eyebrow">MANUAL TRADE JOURNAL</div><h2>Manuel işlem kaydı</h2></div>
         <span class="pill blue">XAUUSD · CİHAZDA KAYIT</span>
@@ -155,13 +156,13 @@
       <div id="journalStatus" class="journal-status">Veritabanı gerekmiyor.</div>
       <div id="journalActive" class="journal-records">Henüz açık işlem yok.</div>
       <div id="journalHistory" class="journal-records"></div>
-    </section>
+    </section></details>
 
     <footer><span>QUANT PRO · v0.8.20 · XAUUSD ONLY</span><span>Yalnızca analiz · Otomatik emir yok · Trade-ready değil</span></footer>
   </main>
 
   <script src="forward-archive.js?v=0.8.20"></script>
-  <script src="app.js?v=0.8.20"></script>
-  <script src="trading-desk.js?v=1.0.0"></script>
+  <script src="app.js?v=0.9.0"></script>
+  <script src="trading-desk.js?v=1.1.0"></script>
 </body>
 </html>
