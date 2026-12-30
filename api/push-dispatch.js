@@ -25,6 +25,21 @@ async function readSignalEnginePayload(signalEngineHandler = require("./signal-e
   return payload;
 }
 
+async function readSignalEventsResult(signalEventsHandler = require("./signal-events")) {
+  let statusCode = 200;
+  let payload = null;
+  const response = {
+    setHeader() {},
+    status(code) { statusCode = code; return this; },
+    json(value) { payload = value; return this; }
+  };
+  await signalEventsHandler({ method: "POST", body: {} }, response);
+  if (statusCode !== 200 || !payload || payload.ok !== true) {
+    throw new Error("SIGNAL_EVENT_DISPATCH_FAILED");
+  }
+  return payload;
+}
+
 async function redis(command) {
   const response = await fetch(process.env.KV_REST_API_URL, {
     method: "POST",
@@ -46,11 +61,28 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ ok: false, error: "METHOD_NOT_ALLOWED" });
   }
   if (!(await verifyGithubOidcRequest(req))) return res.status(401).json({ ok: false, error: "UNAUTHORIZED" });
-  if (!backgroundPushConfigured()) {
-    return res.status(200).json({ ok: true, status: "DISABLED_NO_OP" });
-  }
 
   try {
+    // Persist the event and send Telegram first. The same endpoint is also called
+    // by the app; Redis idempotency prevents duplicate messages from the 5-minute cron.
+    const eventResult = await readSignalEventsResult();
+    if (eventResult.status === "NO_VALID_SIGNAL") {
+      return res.status(200).json({
+        ok: true, status: "NO_VALID_NEW_SIGNAL", reason: eventResult.reason,
+        telegramStatus: null
+      });
+    }
+
+    if (!backgroundPushConfigured()) {
+      return res.status(200).json({
+        ok: true,
+        status: "TELEGRAM_AND_HISTORY_ONLY",
+        signalId: eventResult.signalId || null,
+        telegramStatus: eventResult.telegramStatus || "NOT_CONFIGURED",
+        delivered: 0
+      });
+    }
+
     webpush.setVapidDetails(
       process.env.VAPID_SUBJECT,
       process.env.VAPID_PUBLIC_KEY,
@@ -129,4 +161,4 @@ module.exports = async function handler(req, res) {
   }
 };
 
-module.exports.__test = { readSignalEnginePayload };
+module.exports.__test = { readSignalEnginePayload, readSignalEventsResult };
