@@ -1,5 +1,5 @@
-const CACHE="quant-pro-v0-8-25";
-const ASSETS=["./","./index.html?v=0.8.25","./styles.css?v=0.8.25","./app.js?v=0.8.25","./forward-archive.js?v=0.8.25","./signal-notification-policy.js?v=0.8.25","./manifest.webmanifest","./icon.svg"];
+const CACHE="quant-pro-v0-8-26";
+const ASSETS=["./","./index.html?v=0.8.26","./styles.css?v=0.8.26","./app.js?v=0.8.26","./forward-archive.js?v=0.8.26","./signal-notification-policy.js?v=0.8.26","./manifest.webmanifest","./icon.svg"];
 self.addEventListener("install",event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
  await cache.addAll(ASSETS);
