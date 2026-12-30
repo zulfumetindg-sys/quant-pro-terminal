@@ -565,119 +565,81 @@ test("live signal rejects a provider quote more than 0.10 percent from the compl
 });
 
 
-test("quote freshness requires last_quote_at and never falls back to interval timestamp", async () => {
+test("latest completed one-minute candle close is used as the quote", async () => {
   const originalFetch = global.fetch;
   const originalNow = Date.now;
-  const now = Date.UTC(2026, 10, 26, 20, 0, 0);
+  const now = Date.UTC(2026, 11, 30, 18, 0, 30);
   Date.now = () => now;
-  global.fetch = async () => ({
-    ok: true,
-    json: async () => ({
-      close: "2650.25",
-      timestamp: String(Math.floor(now / 1000)),
-      status: "ok",
-      is_market_open: true
-    })
-  });
-  try {
-    await assert.rejects(
-      live.getLatestQuote("test-key"),
-      /QUOTE_TIMESTAMP_UNAVAILABLE/
-    );
-  } finally {
-    global.fetch = originalFetch;
-    Date.now = originalNow;
-  }
-});
-
-test("fresh last_quote_at is accepted even when interval timestamp is old", async () => {
-  const originalFetch = global.fetch;
-  const originalNow = Date.now;
-  const now = Date.UTC(2026, 10, 26, 20, 0, 0);
-  Date.now = () => now;
-  global.fetch = async () => ({
-    ok: true,
-    json: async () => ({
-      close: "2650.25",
-      timestamp: String(Math.floor((now - 3600000) / 1000)),
-      last_quote_at: String(Math.floor((now - 30000) / 1000)),
-      status: "ok",
-      is_market_open: true
-    })
-  });
+  global.fetch = async (url, options) => {
+    assert.match(String(url), /time_series/);
+    assert.match(String(url), /interval=1min/);
+    assert.match(options.headers.Authorization, /test-key/);
+    return {
+      ok: true,
+      json: async () => ({
+        values: [
+          { datetime: "2026-12-30 18:00:00", open: "2650.00", high: "2651.00", low: "2649.00", close: "2650.75" },
+          { datetime: "2026-12-30 17:59:00", open: "2649.00", high: "2651.00", low: "2648.00", close: "2650.25" },
+          { datetime: "2026-12-30 17:58:00", open: "2648.00", high: "2650.00", low: "2647.00", close: "2649.00" }
+        ]
+      })
+    };
+  };
   try {
     const quote = await live.getLatestQuote("test-key");
     assert.equal(quote.status, "ok");
     assert.equal(quote.price, 2650.25);
     assert.equal(quote.ageSeconds, 30);
-    assert.equal(quote.timestampType, "LAST_1MIN_CANDLE");
+    assert.equal(quote.timestamp, "2026-12-30T18:00:00.000Z");
+    assert.equal(quote.timestampType, "ONE_MINUTE_CANDLE_CLOSE_TIME");
     assert.equal(quote.priceType, "ONE_MINUTE_CANDLE_CLOSE");
-    assert.equal(quote.freshness, "LAST_1MIN_CANDLE_TIMESTAMP_VERIFIED_WITHIN_180_SECONDS");
+    assert.equal(quote.source, "TWELVE_DATA_TIME_SERIES_1MIN");
   } finally {
     global.fetch = originalFetch;
     Date.now = originalNow;
   }
 });
 
-test("closed or unverified market status fails closed", async () => {
+test("one-minute quote fails closed when there is no completed valid candle", async () => {
   const originalFetch = global.fetch;
   const originalNow = Date.now;
-  const now = Date.UTC(2026, 10, 26, 20, 0, 0);
-  Date.now = () => now;
+  Date.now = () => Date.UTC(2026, 11, 30, 18, 0, 30);
+  global.fetch = async () => ({
+    ok: true,
+    json: async () => ({
+      values: [
+        { datetime: "2026-12-30 18:00:00", open: "2650", high: "2651", low: "2649", close: "2650" },
+        { datetime: "2026-12-30 17:59:00", open: "2650", high: "2649", low: "2648", close: "2651" }
+      ]
+    })
+  });
   try {
-    for (const marketStatus of [false, undefined]) {
-      global.fetch = async () => ({
-        ok: true,
-        json: async () => ({
-          close: "2650.25",
-          timestamp: String(Math.floor(now / 1000)),
-          last_quote_at: String(Math.floor((now - 30000) / 1000)),
-          ...(marketStatus === undefined ? {} : { is_market_open: marketStatus }),
-          status: "ok"
-        })
-      });
-      await assert.rejects(
-        live.getLatestQuote("test-key"),
-        /MARKET_CLOSED_OR_STATUS_UNVERIFIED/
-      );
-    }
+    await assert.rejects(live.getLatestQuote("test-key"), /COMPLETED_ONE_MINUTE_CANDLE_UNAVAILABLE/);
   } finally {
     global.fetch = originalFetch;
     Date.now = originalNow;
   }
 });
 
-test("stale and future last_quote_at values are rejected", async () => {
+test("stale completed one-minute candle is rejected", async () => {
   const originalFetch = global.fetch;
   const originalNow = Date.now;
-  const now = Date.UTC(2026, 10, 26, 20, 0, 0);
-  Date.now = () => now;
+  Date.now = () => Date.UTC(2026, 11, 30, 18, 0, 30);
+  global.fetch = async () => ({
+    ok: true,
+    json: async () => ({
+      values: [
+        { datetime: "2026-12-30 17:56:00", open: "2650", high: "2651", low: "2649", close: "2650" }
+      ]
+    })
+  });
   try {
-    for (const timestamp of [
-      String(Math.floor((now - 181000) / 1000)),
-      String(Math.floor((now + 1000) / 1000))
-    ]) {
-      global.fetch = async () => ({
-        ok: true,
-        json: async () => ({
-          close: "2650.25",
-          timestamp: String(Math.floor(now / 1000)),
-          last_quote_at: timestamp,
-          status: "ok",
-          is_market_open: true
-        })
-      });
-      await assert.rejects(
-        live.getLatestQuote("test-key"),
-        /QUOTE_STALE_OR_FUTURE/
-      );
-    }
+    await assert.rejects(live.getLatestQuote("test-key"), /ONE_MINUTE_CANDLE_STALE_OR_FUTURE/);
   } finally {
     global.fetch = originalFetch;
     Date.now = originalNow;
   }
 });
-
 
 test("forward trade integrity rejects pre-start, duplicate and invalid closed trades", () => {
   const start = Date.UTC(2026, 10, 26, 20, 0, 0);
