@@ -44,3 +44,16 @@ footer{display:flex;justify-content:space-between;gap:12px;color:#62738d;font-si
 .journal-row{display:flex;flex-wrap:wrap;gap:7px 14px;padding:10px 0;border-top:1px solid #26364d;font-size:10px;color:#9eafc5}
 .journal-row b{color:#e8eef8}
 @media(max-width:600px){.journal-panel{padding:14px}.journal-grid{grid-template-columns:1fr}.journal-auth{grid-template-columns:1fr}.journal-auth .connect-btn{width:100%}}
+
+/* Simple mobile-first dashboard */
+.advanced-panel,.advanced-tools{margin:14px 0;border:1px solid #293b56;border-radius:12px;background:#0d1726;overflow:hidden}
+.advanced-panel>summary,.advanced-tools>summary{padding:14px 16px;color:#cbd8eb;font-size:13px;font-weight:750;cursor:pointer;list-style:none}
+.advanced-panel>summary::-webkit-details-marker,.advanced-tools>summary::-webkit-details-marker{display:none}
+.advanced-panel>summary:after,.advanced-tools>summary:after{content:"＋";float:right;color:#7fa8f8}
+.advanced-panel[open]>summary:after,.advanced-tools[open]>summary:after{content:"−"}
+.advanced-panel>.signal-panel,.advanced-panel>.journal-panel{margin:0;border:0;border-top:1px solid #293b56;border-radius:0}
+.advanced-tools>.backtest-tools{margin:0;padding:14px;border-top:1px solid #293b56}
+.stats-grid{display:none}
+.intro{margin-bottom:14px}
+.signal-panel{margin-top:14px}
+@media(max-width:600px){.advanced-panel>summary,.advanced-tools>summary{padding:13px;font-size:12px}.signal-panel{padding:13px}.signal-grid{gap:7px}.signal-grid>div{padding:10px}.signal-grid b{font-size:14px}}
