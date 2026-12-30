@@ -95,3 +95,14 @@ footer span:last-child{display:none}
  .signal-grid b{font-size:18px}
  .notice{gap:8px}
 }
+
+/* Minimal first screen: hide technical explanation, retain core signal values */
+#connectionNotice p{display:none}
+#connectionNotice{padding:9px 11px;margin:8px 0;border-radius:9px}
+#connectionTitle{font-size:11px}
+#gold-panel>.section-head .eyebrow,#gold-panel>.section-head .pill{display:none}
+#gold-panel>.section-head h2{font-size:16px}
+#goldSignal>.signal-top .signal-muted{display:none}
+#goldSignal>.risk-note:nth-of-type(n+4){display:none}
+#goldSignal>.risk-note:nth-of-type(3){font-size:10px;color:#8fa0b8}
+@media(max-width:600px){.page{padding:12px 10px}.signal-panel{margin:8px 0}.signal-side{width:100%;font-size:19px;padding:14px}.signal-grid>div{padding:11px}.signal-grid small{font-size:10px}.signal-grid b{font-size:18px}}
