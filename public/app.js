@@ -1,5 +1,6 @@
 let latestSignal = null;
 let lastSignalRequestAt = 0;
+let signalRequestInFlight = false;
 let signalExpiryTimer = null;
 const MIN_REFRESH_MS = 60000;
 
@@ -41,12 +42,12 @@ function renderSignal(signal) {
     '">' + label + '</span><span class="signal-muted">XAUUSD · H1 + tamamlanmış H4 · D1 yardımcı</span></div>';
 
   html += '<div class="signal-grid">' +
-    '<div><small>Twelve Data son 1 dk mum kapanışı</small><b>' + fmt(signal.currentPrice) + '</b></div>' +
-    '<div><small>Sabit varsayımsal giriş (son tamamlanmış H1 close)</small><b>' + fmt(signal.entry) + '</b></div>' +
+    '<div><small>Güncel fiyat</small><b>' + fmt(signal.currentPrice) + '</b></div>' +
+    '<div><small>Giriş</small><b>' + fmt(signal.entry) + '</b></div>' +
     '<div><small>Stop loss</small><b>' + fmt(signal.sl) + '</b></div>' +
     '<div><small>Take profit</small><b>' + fmt(signal.tp) + '</b></div>' +
-    '<div><small>Brüt risk / getiri (maliyet öncesi)</small><b>' + esc(signal.riskReward || "—") + '</b></div>' +
-    '<div><small>Son tamamlanmış H1 kapanışına mesafe</small><b>' + (signal.entryDistancePercent == null ? "—" : esc(signal.entryDistancePercent) + "%") + '</b></div>' +
+    '<div><small>Risk / getiri</small><b>' + esc(signal.riskReward || "—") + '</b></div>' +
+    '<div><small>Fiyata uzaklık</small><b>' + (signal.entryDistancePercent == null ? "—" : esc(signal.entryDistancePercent) + "%") + '</b></div>' +
     '<div><small>Geçmiş kazanma oranı</small><b>' + esc(signal.historicalWinProbability || "UNAVAILABLE") + '</b></div>' +
     '<div><small>H1 / H4 trendi</small><b>' + trend(signal.h1Trend) + ' / ' + trend(signal.h4Trend) + '</b></div>' +
     '<div><small>D1 yardımcı eğilimi (AL/SAT kararını etkilemez)</small><b>' +
@@ -221,6 +222,7 @@ async function notifyNewSignal(signal) {
 }
 
 async function loadSignal(force = false) {
+  if (signalRequestInFlight) return;
   const now = Date.now();
   const remaining = MIN_REFRESH_MS - (now - lastSignalRequestAt);
   if (!force && lastSignalRequestAt && remaining > 0) {
@@ -229,6 +231,7 @@ async function loadSignal(force = false) {
     return;
   }
 
+  signalRequestInFlight = true;
   const button = $("refreshBtn");
   button.disabled = true;
   button.textContent = "Altın verisi alınıyor…";
@@ -241,12 +244,41 @@ async function loadSignal(force = false) {
       throw new Error(payload.message || payload.error || "Altın verisi alınamadı.");
     }
 
-    latestSignal = payload.signal || null;
-    notifyNewSignal(latestSignal);
+    const quotePrice = Number(payload.quote && payload.quote.price);
+    const online = !!(payload.quote && payload.quote.status === "ok" &&
+      Number.isFinite(quotePrice) && quotePrice > 0);
+    const candidate = payload.signal && typeof payload.signal === "object"
+      ? payload.signal : null;
+    const activeCandidate = candidate &&
+      (candidate.status === "BUY" || candidate.status === "SELL");
+    const expiry = candidate ? Date.parse(candidate.signalValidUntil || "") : NaN;
+    const pricesValid = candidate &&
+      [candidate.currentPrice, candidate.entry, candidate.sl, candidate.tp]
+        .every(value => value !== null && value !== "" && Number.isFinite(Number(value)) && Number(value) > 0);
+    const quoteMatches = candidate && Number.isFinite(Number(candidate.currentPrice)) &&
+      Math.abs(Number(candidate.currentPrice) - quotePrice) < 0.000001;
+    const geometryValid = candidate && (candidate.status === "BUY"
+      ? Number(candidate.sl) < Number(candidate.entry) && Number(candidate.tp) > Number(candidate.entry)
+      : Number(candidate.sl) > Number(candidate.entry) && Number(candidate.tp) < Number(candidate.entry));
+    const activeValid = !activeCandidate || (
+      online && pricesValid && quoteMatches && geometryValid &&
+      typeof candidate.signalId === "string" && candidate.signalId.length > 0 &&
+      Number.isFinite(expiry) && expiry > Date.now()
+    );
+    latestSignal = activeValid ? candidate : (candidate ? {
+      ...candidate,
+      status: "WAIT",
+      reason: !online ? "QUOTE_UNVERIFIED" :
+        (!Number.isFinite(expiry) || expiry <= Date.now() ? "SIGNAL_EXPIRED" : "INVALID_SIGNAL_PAYLOAD"),
+      entry: null,
+      sl: null,
+      tp: null,
+      riskReward: null
+    } : null);
+    if (activeValid) notifyNewSignal(latestSignal);
     renderSignal(latestSignal);
     scheduleSignalExpiry(latestSignal);
     renderManualJournal();
-    const online = payload.quote && payload.quote.status === "ok";
     updateStats(latestSignal, online);
 
     $("signalMeta").textContent =
@@ -265,6 +297,7 @@ async function loadSignal(force = false) {
     $("signalMeta").textContent = "Veri alınamadı";
     setNotice("Veri sağlayıcı yanıt vermedi", error.message + " API kotası açılana kadar tekrar tekrar yenileme yapma.", "bad");
   } finally {
+    signalRequestInFlight = false;
     button.disabled = false;
     button.textContent = "Altın verisini yenile";
   }
@@ -509,7 +542,14 @@ function recordManualOpen() {
     $("journalStatus").textContent = "Giriş, SL ve TP fiyatlarını doğru gir.";
     $("journalStatus").className = "journal-status bad"; return;
   }
-  const geometry = side === "BUY" ? stopLoss < fillPrice && takeProfit > fillPrice : stopLoss > fillPrice && takeProfit < fillPrice;
+  if (side !== "BUY" && side !== "SELL") {
+    $("journalStatus").textContent = "İşlem yönü AL veya SAT olmalı.";
+    $("journalStatus").className = "journal-status bad";
+    return;
+  }
+  const geometry = side === "BUY"
+    ? stopLoss < fillPrice && takeProfit > fillPrice
+    : stopLoss > fillPrice && takeProfit < fillPrice;
   const rr = Math.abs(takeProfit - fillPrice) / Math.abs(fillPrice - stopLoss);
   if (!geometry || !Number.isFinite(rr) || rr < 1.8) {
     $("journalStatus").textContent = "Fiyat yönü hatalı veya brüt R:R 1:1,8 altında. Kayıt yapılmadı.";
