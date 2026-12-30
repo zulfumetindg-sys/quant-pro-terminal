@@ -33,8 +33,13 @@ const options = {
   })
 };
 
-test("GitHub OIDC accepts a correctly signed token from the pinned workflow", async () => {
+test("GitHub OIDC accepts a correctly signed token from the primary scheduled workflow", async () => {
   assert.equal(await verifyGithubOidcToken(makeToken(), options), true);
+});
+
+test("GitHub OIDC accepts the exact allowlisted backup scheduled workflow", async () => {
+  const backupRef = "zulfumetindg-sys/quant-pro-terminal/.github/workflows/background-push-backup.yml@refs/heads/main";
+  assert.equal(await verifyGithubOidcToken(makeToken({ workflow_ref: backupRef }), options), true);
 });
 
 test("GitHub OIDC rejects a token from another repository, ref, workflow, or event", async () => {
