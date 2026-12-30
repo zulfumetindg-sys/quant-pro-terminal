@@ -498,48 +498,75 @@ async function getLatestDailyCandles(key) {
   return candles;
 }
 
+function normalizeOneMinuteCandles(values, now = Date.now()) {
+  if (!Array.isArray(values)) return [];
+  const byTime = new Map();
+
+  for (const raw of values) {
+    if (!raw || typeof raw !== "object") continue;
+    const time = parseTime(raw.datetime);
+    const candle = {
+      time,
+      closeTime: time + 60000,
+      datetime: Number.isFinite(time) ? new Date(time).toISOString() : null,
+      open: Number(raw.open),
+      high: Number(raw.high),
+      low: Number(raw.low),
+      close: Number(raw.close)
+    };
+    const validPrices = [candle.open, candle.high, candle.low, candle.close]
+      .every(Number.isFinite);
+    const validOHLC = validPrices &&
+      candle.open > 0 && candle.close > 0 &&
+      candle.high >= Math.max(candle.open, candle.close, candle.low) &&
+      candle.low <= Math.min(candle.open, candle.close, candle.high);
+
+    // Time-series timestamps mark the candle open. Never use a still-forming minute.
+    if (!Number.isFinite(time) || time % 60000 !== 0 ||
+        candle.closeTime > now || !validOHLC) continue;
+
+    byTime.set(time, candle);
+  }
+
+  return [...byTime.values()].sort((a, b) => a.time - b.time);
+}
+
 async function getLatestQuote(key) {
-  const url = new URL("https://api.twelvedata.com/quote");
+  // Use the documented time_series endpoint: /quote is not a 1-minute candle feed.
+  const url = new URL("https://api.twelvedata.com/time_series");
   url.searchParams.set("symbol", SYMBOL);
   url.searchParams.set("interval", "1min");
+  url.searchParams.set("outputsize", "5");
   url.searchParams.set("timezone", "UTC");
 
   const response = await fetch(url, {
     headers: { Authorization: `apikey ${key}` }
   });
   const body = await response.json();
-  const price = Number(body.close);
-  // `timestamp` is the interval candle's opening time, not the latest quote update.
-  // Twelve Data defines last_quote_at as the last 1-minute candle timestamp; it is not an exchange tick timestamp.
-  const quoteTimestamp = Number(body.last_quote_at);
+  const values = Array.isArray(body.values) ? body.values : body[SYMBOL]?.values;
 
-  if (!response.ok || body.status === "error" ||
-      !Number.isFinite(price) || price <= 0) {
-    throw new Error(body.message || "QUOTE_DATA_UNAVAILABLE");
-  }
-  // A fresh last quote is not tradable when the provider says the market is closed.
-  // Fail closed if this required market-state field is absent or not explicitly true.
-  if (body.is_market_open !== true) {
-    throw new Error("MARKET_CLOSED_OR_STATUS_UNVERIFIED");
-  }
-  if (!Number.isFinite(quoteTimestamp) || quoteTimestamp <= 0) {
-    throw new Error("QUOTE_TIMESTAMP_UNAVAILABLE");
+  if (!response.ok || body.status === "error" || !Array.isArray(values)) {
+    throw new Error(body.message || "ONE_MINUTE_CANDLE_DATA_UNAVAILABLE");
   }
 
-  const ageMs = Date.now() - quoteTimestamp * 1000;
-  if (ageMs < 0 || ageMs > MAX_QUOTE_AGE_MS) {
-    throw new Error("QUOTE_STALE_OR_FUTURE");
+  const candles = normalizeOneMinuteCandles(values);
+  const latest = candles[candles.length - 1];
+  if (!latest) throw new Error("COMPLETED_ONE_MINUTE_CANDLE_UNAVAILABLE");
+
+  const ageMs = Date.now() - latest.closeTime;
+  if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs > MAX_QUOTE_AGE_MS) {
+    throw new Error("ONE_MINUTE_CANDLE_STALE_OR_FUTURE");
   }
 
   return {
     status: "ok",
-    price,
-    timestamp: new Date(quoteTimestamp * 1000).toISOString(),
+    price: latest.close,
+    timestamp: new Date(latest.closeTime).toISOString(),
     ageSeconds: Math.floor(ageMs / 1000),
-    freshness: "LAST_1MIN_CANDLE_TIMESTAMP_VERIFIED_WITHIN_180_SECONDS",
-    timestampType: "LAST_1MIN_CANDLE",
+    freshness: "COMPLETED_ONE_MINUTE_CANDLE_CLOSE_WITHIN_180_SECONDS",
+    timestampType: "ONE_MINUTE_CANDLE_CLOSE_TIME",
     priceType: "ONE_MINUTE_CANDLE_CLOSE",
-    source: "TWELVE_DATA_QUOTE_1MIN_CANDLE"
+    source: "TWELVE_DATA_TIME_SERIES_1MIN"
   };
 }
 
@@ -719,4 +746,4 @@ module.exports = async function handler(req, res) {
 
 
 // Export pure functions for deterministic automated tests. The default export remains the Vercel handler.
-module.exports.__test = { parseTime, normalizeCandles, normalizeDailyCandles, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, createSignal, applySignalExpiry, getLatestDailyCandles, getLatestQuote };
+module.exports.__test = { parseTime, normalizeCandles, normalizeDailyCandles, normalizeOneMinuteCandles, checkLatestCompletedH1Freshness, checkRecentMarketDataContinuity, emaSeries, ema, aggregateH4, calculateMACDHistogram, calculateATR, analyzeTrend, createSignal, applySignalExpiry, getLatestDailyCandles, getLatestQuote };

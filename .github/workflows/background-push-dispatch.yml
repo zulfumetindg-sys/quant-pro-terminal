@@ -28,7 +28,7 @@ jobs:
           token="$(python3 -c 'import json,sys; print(json.load(sys.stdin)["value"])' <<< "$response")"
           echo "::add-mask::$token"
           echo "token=$token" >> "$GITHUB_OUTPUT"
-      - name: Invoke Preview signal dispatcher
+      - name: Invoke production Telegram and push dispatcher
         env:
           OIDC_TOKEN: ${{ steps.oidc.outputs.token }}
         run: |
@@ -38,4 +38,4 @@ jobs:
             --header "Authorization: Bearer ${OIDC_TOKEN}" \
             --header "x-vercel-trusted-oidc-idp-token: ${OIDC_TOKEN}" \
             --header "Accept: application/json" \
-            https://quant-pro-terminal-git-gold-momentum-v2-zlfmtn.vercel.app/api/push-dispatch
+            https://quant-pro-terminal-zlfmtn.vercel.app/api/push-dispatch

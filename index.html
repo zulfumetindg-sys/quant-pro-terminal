@@ -7,7 +7,7 @@
   <meta name="description" content="QUANT PRO yalnızca XAUUSD altın analiz ve sinyal terminali">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=0.8.24">
+  <link rel="stylesheet" href="styles.css?v=0.8.27">
   <title>QUANT PRO · XAUUSD</title>
 </head>
 <body>
@@ -26,7 +26,7 @@
     <section class="intro">
       <div>
         <div class="eyebrow">ALTIN · XAUUSD</div>
-        <h1>Altın işlem paneli</h1>
+        <h1>Altın sinyali</h1>
         <p>Tek piyasa · H1 + tamamlanmış H4 ana strateji · D1 yardımcı gösterge</p>
       </div>
       <div class="intro-actions">
@@ -40,6 +40,8 @@
     </section>
 
 
+    <details class="advanced-panel">
+      <summary>Bildirim ayarları</summary>
     <section class="signal-panel" id="notification-panel">
       <div class="section-head compact">
         <div><div class="eyebrow">MOBILE ALERTS</div><h2>Yeni sinyal bildirimleri</h2></div>
@@ -51,6 +53,7 @@
         <div id="signalNotificationStatus" class="journal-status">Bildirimler kapalı. Bu özellik emir göndermez ve XM hesabına bağlanmaz.</div>
       </div>
     </section>
+    </details>
 
     <section class="stats-grid">
       <article class="stat-card"><span>İZLENEN ENSTRÜMAN</span><strong>01</strong><small>XAUUSD · ALTIN</small></article>
@@ -69,6 +72,8 @@
         <button class="connect-btn" id="aiAnalyzeBtn">Ücretsiz teknik açıklamayı göster</button>
         <div id="aiAnalysisResults" class="backtest-results ai-results">Ücretsiz, kural tabanlı açıklama. Harici API veya ücret gerektirmez; AL / SAT / İŞLEM YOK kararını değiştirmez.</div>
       </div>
+      <details class="advanced-tools">
+        <summary>Geri test ve ileri test araçları</summary>
       <div class="backtest-tools">
         <button class="connect-btn" id="backtestBtn">Tarihsel geri testi çalıştır</button>
         <div id="backtestResults" class="backtest-results">Geri test isteğe bağlıdır. Çalıştırılması ek API kotası tüketebilir.</div>
@@ -83,9 +88,24 @@
         </div>
         <div id="forwardArchiveStatus" class="journal-status">İleri test arşivi manuel işlem günlüğünden ayrıdır.</div>
       </div>
+      </details>
+    </section>
+
+    <section class="signal-panel signal-history-panel" id="signal-history-panel">
+      <div class="section-head compact">
+        <div><h2>Sinyal geçmişi</h2><p>Son geçerli XAUUSD AL/SAT sinyalleri</p></div>
+        <span class="pill blue">SON 20</span>
+      </div>
+      <div id="telegramStatus" class="journal-status">Telegram ve arşiv bağlantısı kontrol ediliyor…</div>
+      <div id="signalHistoryList" class="signal-history-list">
+        <p class="signal-muted">Sinyal geçmişi yükleniyor…</p>
+      </div>
+      <p class="risk-note">Geçmiş son 100 sinyale kadar saklanır. Telegram yalnızca yeni ve doğrulanmış AL/SAT sinyallerini bildirir; otomatik emir göndermez.</p>
     </section>
 
 
+    <details class="advanced-panel">
+      <summary>Manuel işlem günlüğü</summary>
     <section class="journal-panel" id="manual-journal">
       <div class="section-head compact">
         <div><div class="eyebrow">MANUAL TRADE JOURNAL</div><h2>Manuel işlem kaydı</h2></div>
@@ -123,12 +143,13 @@
       <div id="journalActive" class="journal-records">Henüz açık işlem yok.</div>
       <div id="journalHistory" class="journal-records"></div>
     </section>
+    </details>
 
-    <footer><span>QUANT PRO · v0.8.24 · XAUUSD ONLY</span><span>Yalnızca analiz · Otomatik emir yok · Trade-ready değil</span></footer>
+    <footer><span>QUANT PRO · v0.8.27 · XAUUSD ONLY</span><span>Yalnızca analiz · Otomatik emir yok · Trade-ready değil</span></footer>
   </main>
 
-  <script src="forward-archive.js?v=0.8.24"></script>
-  <script src="signal-notification-policy.js?v=0.8.24"></script>
-  <script src="app.js?v=0.8.24"></script>
+  <script src="forward-archive.js?v=0.8.27"></script>
+  <script src="signal-notification-policy.js?v=0.8.27"></script>
+  <script src="app.js?v=0.8.27"></script>
 </body>
 </html>

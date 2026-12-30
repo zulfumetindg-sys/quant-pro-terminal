@@ -1,5 +1,6 @@
 let latestSignal = null;
 let lastSignalRequestAt = 0;
+let signalRequestInFlight = false;
 let signalExpiryTimer = null;
 const MIN_REFRESH_MS = 60000;
 
@@ -41,12 +42,12 @@ function renderSignal(signal) {
     '">' + label + '</span><span class="signal-muted">XAUUSD · H1 + tamamlanmış H4 · D1 yardımcı</span></div>';
 
   html += '<div class="signal-grid">' +
-    '<div><small>Twelve Data son 1 dk mum kapanışı</small><b>' + fmt(signal.currentPrice) + '</b></div>' +
-    '<div><small>Sabit varsayımsal giriş (son tamamlanmış H1 close)</small><b>' + fmt(signal.entry) + '</b></div>' +
+    '<div><small>Güncel fiyat</small><b>' + fmt(signal.currentPrice) + '</b></div>' +
+    '<div><small>Giriş</small><b>' + fmt(signal.entry) + '</b></div>' +
     '<div><small>Stop loss</small><b>' + fmt(signal.sl) + '</b></div>' +
     '<div><small>Take profit</small><b>' + fmt(signal.tp) + '</b></div>' +
-    '<div><small>Brüt risk / getiri (maliyet öncesi)</small><b>' + esc(signal.riskReward || "—") + '</b></div>' +
-    '<div><small>Son tamamlanmış H1 kapanışına mesafe</small><b>' + (signal.entryDistancePercent == null ? "—" : esc(signal.entryDistancePercent) + "%") + '</b></div>' +
+    '<div><small>Risk / getiri</small><b>' + esc(signal.riskReward || "—") + '</b></div>' +
+    '<div><small>Fiyata uzaklık</small><b>' + (signal.entryDistancePercent == null ? "—" : esc(signal.entryDistancePercent) + "%") + '</b></div>' +
     '<div><small>Geçmiş kazanma oranı</small><b>' + esc(signal.historicalWinProbability || "UNAVAILABLE") + '</b></div>' +
     '<div><small>H1 / H4 trendi</small><b>' + trend(signal.h1Trend) + ' / ' + trend(signal.h4Trend) + '</b></div>' +
     '<div><small>D1 yardımcı eğilimi (AL/SAT kararını etkilemez)</small><b>' +
@@ -111,6 +112,24 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 30000) {
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(url, { ...options, signal: controller.signal });
+  } catch (error) {
+    if (error && error.name === "AbortError") {
+      throw new Error("İstek zaman aşımına uğradı (" + Math.round(timeoutMs / 1000) + " sn). API yanıt vermedi.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+// Keep the timeout active until the response body has been fully read.
+async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 30000) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    const payload = await response.json();
+    return { response, payload };
   } catch (error) {
     if (error && error.name === "AbortError") {
       throw new Error("İstek zaman aşımına uğradı (" + Math.round(timeoutMs / 1000) + " sn). API yanıt vermedi.");
@@ -220,7 +239,144 @@ async function notifyNewSignal(signal) {
   }
 }
 
+
+const SIGNAL_HISTORY_STORAGE_KEY = "quantProSignalHistoryV1";
+let signalHistory = [];
+
+function readLocalSignalHistory() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SIGNAL_HISTORY_STORAGE_KEY) || "[]");
+    return Array.isArray(saved) ? saved.filter(item => item && typeof item.signalId === "string") : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveLocalSignalHistory(record) {
+  const existing = readLocalSignalHistory();
+  if (!existing.some(item => item.signalId === record.signalId)) existing.unshift(record);
+  const limited = existing.slice(0, 100);
+  try { localStorage.setItem(SIGNAL_HISTORY_STORAGE_KEY, JSON.stringify(limited)); } catch (_) {}
+  signalHistory = limited;
+  renderSignalHistory();
+}
+
+function telegramStatusLabel(status) {
+  if (status === "SENT") return "Telegram gönderildi";
+  if (status === "FAILED") return "Telegram gönderilemedi";
+  if (status === "SENDING") return "Telegram gönderiliyor";
+  if (status === "NOT_CONFIGURED") return "Telegram ayarı bekleniyor";
+  if (status === "NOT_CONFIRMED") return "Sunucu sinyali doğrulamadı";
+  return "Kayıtlı";
+}
+
+function renderSignalHistory() {
+  const list = $("signalHistoryList");
+  if (!list) return;
+  if (!signalHistory.length) {
+    list.innerHTML = '<p class="signal-muted">Henüz AL/SAT sinyali kaydedilmedi. İlk geçerli sinyal burada görünecek.</p>';
+    return;
+  }
+  list.innerHTML = signalHistory.slice(0, 20).map(record => {
+    const side = record.side === "BUY" ? "AL" : "SAT";
+    const dateValue = record.signalCandleClosedAt || record.createdAt;
+    const date = new Date(dateValue || "");
+    const dateLabel = Number.isFinite(date.getTime()) ? date.toLocaleString("tr-TR") : "Tarih bilinmiyor";
+    return '<article class="signal-history-row">' +
+      '<div class="signal-history-head"><b class="' + (record.side === "BUY" ? "history-buy" : "history-sell") + '">' + side + ' · XAUUSD</b>' +
+      '<small>' + esc(dateLabel) + '</small></div>' +
+      '<div class="signal-history-levels"><span>Giriş <b>' + fmt(record.entry) + '</b></span>' +
+      '<span>SL <b>' + fmt(record.sl) + '</b></span><span>TP <b>' + fmt(record.tp) + '</b></span></div>' +
+      '<div class="signal-history-status">' + esc(telegramStatusLabel(record.telegramStatus)) + '</div>' +
+      '</article>';
+  }).join("");
+}
+
+async function loadSignalHistory() {
+  signalHistory = readLocalSignalHistory();
+  renderSignalHistory();
+  const status = $("telegramStatus");
+  try {
+    const response = await fetchWithTimeout("/api/signal-events", { cache: "no-store" }, 12000);
+    const payload = await response.json();
+    if (!response.ok || !payload.ok) throw new Error(payload.error || "HISTORY_UNAVAILABLE");
+    if (payload.storageReady && Array.isArray(payload.records)) {
+      const combined = new Map();
+      for (const record of signalHistory) combined.set(record.signalId, record);
+      for (const record of payload.records) combined.set(record.signalId, record);
+      signalHistory = [...combined.values()].sort((a, b) =>
+        Date.parse(b.signalCandleClosedAt || b.createdAt || 0) -
+        Date.parse(a.signalCandleClosedAt || a.createdAt || 0)
+      ).slice(0, 100);
+      try { localStorage.setItem(SIGNAL_HISTORY_STORAGE_KEY, JSON.stringify(signalHistory)); } catch (_) {}
+      renderSignalHistory();
+    }
+    if (status) {
+      status.textContent = payload.telegramConfigured
+        ? (payload.storageReady
+          ? "Telegram bot ayarları algılandı · Sinyal geçmişi sunucuda saklanıyor."
+          : "Telegram bot ayarı algılandı · Bulut arşivi için KV bağlantısı gerekli.")
+        : (payload.storageReady
+          ? "Sinyal geçmişi sunucuda saklanıyor · Telegram bot ayarı henüz yapılmadı."
+          : "Telegram henüz bağlanmadı · Geçmiş şimdilik bu cihazda saklanıyor.");
+      status.className = "journal-status " + (payload.telegramConfigured && payload.storageReady ? "ok" : "bad");
+    }
+  } catch (_) {
+    if (status) {
+      status.textContent = "Sunucu arşivine ulaşılamadı. Geçmiş bu cihazda saklanıyor; Telegram için Vercel ayarları gerekli.";
+      status.className = "journal-status bad";
+    }
+  }
+}
+
+async function recordSignalEvent(signal) {
+  if (!signal || (signal.status !== "BUY" && signal.status !== "SELL") || !signal.signalId) return;
+  const localRecord = {
+    signalId: signal.signalId,
+    market: "XAUUSD",
+    side: signal.status,
+    createdAt: new Date().toISOString(),
+    signalCandleClosedAt: signal.signalCandleClosedAt || null,
+    signalValidUntil: signal.signalValidUntil || null,
+    currentPrice: Number(signal.currentPrice),
+    entry: Number(signal.entry),
+    sl: Number(signal.sl),
+    tp: Number(signal.tp),
+    riskReward: signal.riskReward || "—",
+    telegramStatus: "PENDING"
+  };
+  saveLocalSignalHistory(localRecord);
+
+  try {
+    const result = await fetchJsonWithTimeout("/api/signal-events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+      cache: "no-store"
+    }, 20000);
+    const payload = result.payload;
+    if (!result.response.ok || !payload.ok) throw new Error(payload.error || "SIGNAL_EVENT_SAVE_FAILED");
+    const localStatus = payload.telegramStatus ||
+      (payload.status === "NO_VALID_SIGNAL" ? "NOT_CONFIRMED" : null);
+    if (localStatus) {
+      const saved = readLocalSignalHistory().map(item => item.signalId === signal.signalId
+        ? { ...item, telegramStatus: localStatus } : item);
+      try { localStorage.setItem(SIGNAL_HISTORY_STORAGE_KEY, JSON.stringify(saved)); } catch (_) {}
+      signalHistory = saved;
+      renderSignalHistory();
+    }
+    await loadSignalHistory();
+  } catch (_) {
+    const status = $("telegramStatus");
+    if (status) {
+      status.textContent = "Sinyal bu cihazda saklandı; Telegram/sunucu kaydı için Vercel ayarlarını kontrol et.";
+      status.className = "journal-status bad";
+    }
+  }
+}
+
 async function loadSignal(force = false) {
+  if (signalRequestInFlight) return;
   const now = Date.now();
   const remaining = MIN_REFRESH_MS - (now - lastSignalRequestAt);
   if (!force && lastSignalRequestAt && remaining > 0) {
@@ -229,24 +385,56 @@ async function loadSignal(force = false) {
     return;
   }
 
+  signalRequestInFlight = true;
   const button = $("refreshBtn");
   button.disabled = true;
   button.textContent = "Altın verisi alınıyor…";
   lastSignalRequestAt = now;
 
   try {
-    const response = await fetchWithTimeout("/api/signal-engine", { cache: "no-store" }, 30000);
-    const payload = await response.json();
+    const { response, payload } = await fetchJsonWithTimeout("/api/signal-engine", { cache: "no-store" }, 30000);
     if (!response.ok || !payload.ok) {
       throw new Error(payload.message || payload.error || "Altın verisi alınamadı.");
     }
 
-    latestSignal = payload.signal || null;
-    notifyNewSignal(latestSignal);
+    const quotePrice = Number(payload.quote && payload.quote.price);
+    const online = !!(payload.quote && payload.quote.status === "ok" &&
+      Number.isFinite(quotePrice) && quotePrice > 0);
+    const candidate = payload.signal && typeof payload.signal === "object"
+      ? payload.signal : null;
+    const activeCandidate = candidate &&
+      (candidate.status === "BUY" || candidate.status === "SELL");
+    const expiry = candidate ? Date.parse(candidate.signalValidUntil || "") : NaN;
+    const pricesValid = candidate &&
+      [candidate.currentPrice, candidate.entry, candidate.sl, candidate.tp]
+        .every(value => value !== null && value !== "" && Number.isFinite(Number(value)) && Number(value) > 0);
+    const quoteMatches = candidate && Number.isFinite(Number(candidate.currentPrice)) &&
+      Math.abs(Number(candidate.currentPrice) - quotePrice) < 0.000001;
+    const geometryValid = candidate && (candidate.status === "BUY"
+      ? Number(candidate.sl) < Number(candidate.entry) && Number(candidate.tp) > Number(candidate.entry)
+      : Number(candidate.sl) > Number(candidate.entry) && Number(candidate.tp) < Number(candidate.entry));
+    const activeValid = !activeCandidate || (
+      online && pricesValid && quoteMatches && geometryValid &&
+      typeof candidate.signalId === "string" && candidate.signalId.length > 0 &&
+      Number.isFinite(expiry) && expiry > Date.now()
+    );
+    latestSignal = activeValid ? candidate : (candidate ? {
+      ...candidate,
+      status: "WAIT",
+      reason: !online ? "QUOTE_UNVERIFIED" :
+        (!Number.isFinite(expiry) || expiry <= Date.now() ? "SIGNAL_EXPIRED" : "INVALID_SIGNAL_PAYLOAD"),
+      entry: null,
+      sl: null,
+      tp: null,
+      riskReward: null
+    } : null);
+    if (activeValid) {
+      notifyNewSignal(latestSignal);
+      recordSignalEvent(latestSignal);
+    }
     renderSignal(latestSignal);
     scheduleSignalExpiry(latestSignal);
     renderManualJournal();
-    const online = payload.quote && payload.quote.status === "ok";
     updateStats(latestSignal, online);
 
     $("signalMeta").textContent =
@@ -265,6 +453,7 @@ async function loadSignal(force = false) {
     $("signalMeta").textContent = "Veri alınamadı";
     setNotice("Veri sağlayıcı yanıt vermedi", error.message + " API kotası açılana kadar tekrar tekrar yenileme yapma.", "bad");
   } finally {
+    signalRequestInFlight = false;
     button.disabled = false;
     button.textContent = "Altın verisini yenile";
   }
@@ -509,7 +698,14 @@ function recordManualOpen() {
     $("journalStatus").textContent = "Giriş, SL ve TP fiyatlarını doğru gir.";
     $("journalStatus").className = "journal-status bad"; return;
   }
-  const geometry = side === "BUY" ? stopLoss < fillPrice && takeProfit > fillPrice : stopLoss > fillPrice && takeProfit < fillPrice;
+  if (side !== "BUY" && side !== "SELL") {
+    $("journalStatus").textContent = "İşlem yönü AL veya SAT olmalı.";
+    $("journalStatus").className = "journal-status bad";
+    return;
+  }
+  const geometry = side === "BUY"
+    ? stopLoss < fillPrice && takeProfit > fillPrice
+    : stopLoss > fillPrice && takeProfit < fillPrice;
   const rr = Math.abs(takeProfit - fillPrice) / Math.abs(fillPrice - stopLoss);
   if (!geometry || !Number.isFinite(rr) || rr < 1.8) {
     $("journalStatus").textContent = "Fiyat yönü hatalı veya brüt R:R 1:1,8 altında. Kayıt yapılmadı.";
@@ -618,4 +814,5 @@ $("installBtn").addEventListener("click", async () => {
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
 }
+loadSignalHistory();
 loadSignal();
