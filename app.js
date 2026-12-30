@@ -122,6 +122,24 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 30000) {
   }
 }
 
+// Keep the timeout active until the response body has been fully read.
+async function fetchJsonWithTimeout(url, options = {}, timeoutMs = 30000) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    const payload = await response.json();
+    return { response, payload };
+  } catch (error) {
+    if (error && error.name === "AbortError") {
+      throw new Error("İstek zaman aşımına uğradı (" + Math.round(timeoutMs / 1000) + " sn). API yanıt vermedi.");
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 
 const SIGNAL_NOTIFICATION_KEY = "quantProLastNotifiedSignalV1";
 let backgroundPushEnabled = false;
@@ -238,8 +256,7 @@ async function loadSignal(force = false) {
   lastSignalRequestAt = now;
 
   try {
-    const response = await fetchWithTimeout("/api/signal-engine", { cache: "no-store" }, 30000);
-    const payload = await response.json();
+    const { response, payload } = await fetchJsonWithTimeout("/api/signal-engine", { cache: "no-store" }, 30000);
     if (!response.ok || !payload.ok) {
       throw new Error(payload.message || payload.error || "Altın verisi alınamadı.");
     }
