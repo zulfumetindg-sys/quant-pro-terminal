@@ -8,7 +8,7 @@ const {
   formatTelegramMessage
 } = require("../lib/signal-events");
 
-const now = Date.parse("2026-12-30T18:00:00.000Z");
+const now = Date.parse("2026-12-30T17:30:00.000Z");
 const validSignal = {
   status: "BUY",
   signalId: "XAUUSD:BUY:1798650000000",
