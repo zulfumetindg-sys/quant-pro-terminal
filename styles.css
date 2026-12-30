@@ -106,3 +106,19 @@ footer span:last-child{display:none}
 #goldSignal>.risk-note:nth-of-type(n+4){display:none}
 #goldSignal>.risk-note:nth-of-type(3){font-size:10px;color:#8fa0b8}
 @media(max-width:600px){.page{padding:12px 10px}.signal-panel{margin:8px 0}.signal-side{width:100%;font-size:19px;padding:14px}.signal-grid>div{padding:11px}.signal-grid small{font-size:10px}.signal-grid b{font-size:18px}}
+
+
+/* Persistent XAUUSD signal history */
+.signal-history-panel{margin:12px 0;padding:16px;border:1px solid #293b56;border-radius:14px;background:linear-gradient(145deg,#121f32,#101827)}
+.signal-history-panel>.section-head{display:flex;align-items:center;justify-content:space-between}
+.signal-history-panel>.section-head p{font-size:11px;margin-top:3px}
+.signal-history-list{display:flex;flex-direction:column;gap:8px}
+.signal-history-row{padding:11px 12px;border:1px solid #293b56;border-radius:10px;background:#0a1423}
+.signal-history-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.signal-history-head b{font-size:13px}
+.signal-history-head small{font-size:10px;color:#91a1b8;text-align:right}
+.history-buy{color:#65e0b8}.history-sell{color:#ff9b9b}
+.signal-history-levels{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:9px;font-size:11px;color:#91a1b8}
+.signal-history-levels b{color:#f2f5fb}
+.signal-history-status{margin-top:7px;font-size:10px;color:#8fa0b8}
+@media(max-width:600px){.signal-history-panel{padding:12px}.signal-history-head{align-items:flex-start;flex-direction:column;gap:4px}.signal-history-head small{text-align:left}.signal-history-levels{gap:7px 12px}}
