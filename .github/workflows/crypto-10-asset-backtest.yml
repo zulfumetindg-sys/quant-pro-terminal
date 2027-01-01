@@ -20,16 +20,16 @@ jobs:
           set -euo pipefail
           mkdir -p /tmp/crypto-data
           symbols=(BTCUSDT ETHUSDT SOLUSDT BNBUSDT XRPUSDT LINKUSDT NEARUSDT HYPEUSDT ZECUSDT QNTUSDT)
-          for symbol in "\${symbols[@]}"; do
-            output="/tmp/crypto-data/\${symbol}.csv"
+          for symbol in "${symbols[@]}"; do
+            output="/tmp/crypto-data/${symbol}.csv"
             : > "$output"
             for year in 2021 2022 2023 2024 2025 2026; do
               for month in $(seq -w 1 12); do
-                archive="\${symbol}-1h-\${year}-\${month}.zip"
-                url="https://data.binance.vision/data/futures/um/monthly/klines/\${symbol}/1h/\${archive}"
-                if curl --fail --location --silent --show-error --retry 2 "$url" -o "/tmp/\${archive}"; then
-                  unzip -p "/tmp/\${archive}" '*.csv' >> "$output" || true
-                  rm -f "/tmp/\${archive}"
+                archive="${symbol}-1h-${year}-${month}.zip"
+                url="https://data.binance.vision/data/futures/um/monthly/klines/${symbol}/1h/${archive}"
+                if curl --fail --location --silent --show-error --retry 2 "$url" -o "/tmp/${archive}"; then
+                  unzip -p "/tmp/${archive}" '*.csv' >> "$output" || true
+                  rm -f "/tmp/${archive}"
                 fi
               done
             done
