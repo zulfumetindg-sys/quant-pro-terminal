@@ -1,3 +1,4 @@
+# Research-only validation workflow; no production app changes.
 name: Crypto 10-asset historical backtest
 on:
   pull_request:
