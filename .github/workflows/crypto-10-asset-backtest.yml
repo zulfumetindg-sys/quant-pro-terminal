@@ -1,0 +1,66 @@
+name: Crypto 10-asset historical backtest
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  crypto-backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Download Binance USD-M Futures monthly H1 archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/crypto-data
+          symbols=(BTCUSDT ETHUSDT SOLUSDT BNBUSDT XRPUSDT LINKUSDT NEARUSDT HYPEUSDT ZECUSDT QNTUSDT)
+          manifest=/tmp/crypto-data/manifest.tsv
+          : > "$manifest"
+          for symbol in "${symbols[@]}"; do
+            for year in 2021 2022 2023 2024 2025 2026; do
+              for month in $(seq -w 1 12); do
+                printf '%s\t%s\t%s\n' "$symbol" "$year" "$month" >> "$manifest"
+              done
+            done
+          done
+          export DATA_DIR=/tmp/crypto-data
+          xargs -P 16 -n 3 bash -c '
+            set -euo pipefail
+            symbol="$0"; year="$1"; month="$2"
+            archive="${symbol}-1h-${year}-${month}.zip"
+            url="https://data.binance.vision/data/futures/um/monthly/klines/${symbol}/1h/${archive}"
+            zip_path="$DATA_DIR/${archive}"
+            if curl --fail --location --silent --show-error --connect-timeout 15 --max-time 90 --retry 2 "$url" -o "$zip_path"; then
+              unzip -p "$zip_path" "*.csv" > "$DATA_DIR/${symbol}-${year}-${month}.csv" || true
+              rm -f "$zip_path"
+            fi
+          ' < "$manifest"
+          for symbol in "${symbols[@]}"; do
+            output="$DATA_DIR/${symbol}.csv"
+            : > "$output"
+            for year in 2021 2022 2023 2024 2025 2026; do
+              for month in $(seq -w 1 12); do
+                part="$DATA_DIR/${symbol}-${year}-${month}.csv"
+                if [[ -s "$part" ]]; then cat "$part" >> "$output"; fi
+                rm -f "$part"
+              done
+            done
+            rows=$(wc -l < "$output")
+            echo "$symbol rows: $rows"
+            if (( rows < 500 )); then echo "ERROR: insufficient Binance history for $symbol" >&2; exit 1; fi
+          done
+      - name: Run fixed-parameter 10-asset backtest
+        run: REPORT_OUTPUT=/tmp/crypto-10-asset-report.json node scripts/run-crypto-10-asset-backtest.js /tmp/crypto-data
+      - name: Upload full JSON report
+        uses: actions/upload-artifact@v4
+        with:
+          name: crypto-10-asset-backtest-report
+          path: /tmp/crypto-10-asset-report.json
+          if-no-files-found: error
+          retention-days: 30
