@@ -47,3 +47,44 @@ jobs:
           path: /tmp/quant-pro-long-history-report.json
           if-no-files-found: error
           retention-days: 30
+
+  crypto-10-asset-backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Download Binance USD-M Futures monthly H1 archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/crypto-data
+          symbols=(BTCUSDT ETHUSDT SOLUSDT BNBUSDT XRPUSDT LINKUSDT NEARUSDT HYPEUSDT ZECUSDT QNTUSDT)
+          for symbol in "${symbols[@]}"; do
+            output="/tmp/crypto-data/${symbol}.csv"
+            : > "$output"
+            for year in 2021 2022 2023 2024 2025 2026; do
+              for month in $(seq -w 1 12); do
+                archive="${symbol}-1h-${year}-${month}.zip"
+                url="https://data.binance.vision/data/futures/um/monthly/klines/${symbol}/1h/${archive}"
+                if curl --fail --location --silent --show-error --retry 2 "$url" -o "/tmp/${archive}"; then
+                  unzip -p "/tmp/${archive}" '*.csv' >> "$output" || true
+                  rm -f "/tmp/${archive}"
+                fi
+              done
+            done
+            echo "$symbol rows: $(wc -l < "$output")"
+          done
+      - name: Run fixed-parameter 10-asset backtest
+        run: REPORT_OUTPUT=/tmp/crypto-10-asset-report.json node scripts/run-crypto-10-asset-backtest.js /tmp/crypto-data
+      - name: Upload full JSON report
+        uses: actions/upload-artifact@v4
+        with:
+          name: crypto-10-asset-backtest-report
+          path: /tmp/crypto-10-asset-report.json
+          if-no-files-found: error
+          retention-days: 30
